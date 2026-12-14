@@ -1,0 +1,87 @@
+/* Pan/zoom canvas editor (route drawing and pin placement). Colours come from the shared theme tokens. */
+.cv {
+  --cv-canvas: color-mix(in srgb, var(--bg) 82%, var(--text) 4%);
+  --cv-frame: color-mix(in srgb, var(--surface-solid) 92%, var(--brand) 4%);
+  --cv-line: color-mix(in srgb, var(--text) 7%, transparent);
+  --cv-line-major: color-mix(in srgb, var(--text) 14%, transparent);
+  --cv-route: var(--brand);
+  --cv-panel: color-mix(in srgb, var(--surface-solid) 94%, transparent);
+  position: relative; height: clamp(360px, 56vh, 580px); border-radius: var(--radius-lg); overflow: hidden;
+  border: 1px solid var(--border-strong); background: var(--cv-canvas); box-shadow: var(--shadow-md);
+}
+.cv-stage { position: absolute; inset: 0; outline: none; touch-action: none; user-select: none; -webkit-user-select: none; }
+.cv-stage:focus-visible { box-shadow: inset 0 0 0 2px var(--brand); }
+.cv-stage svg { display: block; touch-action: none; }
+.cv-loading { position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, var(--surface-hover) 50%, transparent 80%) var(--cv-canvas); background-size: 200% 100%; animation: shimmer 1.4s infinite; pointer-events: none; }
+
+/* Scene */
+.cv-canvas { fill: var(--cv-canvas); }
+.cv-frame { fill: var(--cv-frame); stroke: var(--border-strong); stroke-width: 1; }
+.cv-grid { stroke: var(--cv-line); stroke-width: 1; shape-rendering: crispEdges; }
+.cv-grid.major { stroke: var(--cv-line-major); }
+.cv-zone { fill: color-mix(in srgb, var(--brand-2) 6%, transparent); stroke: color-mix(in srgb, var(--brand-2) 38%, transparent); stroke-width: 1.2; stroke-dasharray: 5 5; }
+.cv-zone-label { font-size: 11px; font-weight: 600; text-anchor: middle; fill: var(--text-3); letter-spacing: 0.06em; text-transform: uppercase; pointer-events: none; }
+.cv-route-casing { fill: none; stroke: var(--cv-frame); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; opacity: 0.9; }
+.cv-route { fill: none; stroke: var(--cv-route); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.cv-rubber { stroke: var(--cv-route); stroke-width: 2; stroke-dasharray: 6 5; opacity: 0.7; pointer-events: none; }
+.cv-arrow { fill: none; stroke: var(--brand-contrast); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.cv-link { stroke: var(--text-2); stroke-width: 2; stroke-dasharray: 6 5; opacity: 0.85; }
+.cv-split { fill: color-mix(in srgb, var(--brand) 22%, transparent); stroke: var(--brand); stroke-width: 1; opacity: 0; transition: opacity 0.15s; }
+.cv-stage:hover .cv-split { opacity: 0.55; }
+.cv-vertex { fill: var(--cv-frame); stroke: var(--cv-route); stroke-width: 2.5; transition: r 0.12s; }
+.cv-vertex.start { fill: var(--cv-route); stroke: var(--cv-frame); }
+.cv-vertex.end { fill: var(--text); stroke: var(--cv-route); }
+.cv-select-ring { fill: color-mix(in srgb, var(--brand) 18%, transparent); stroke: var(--brand); stroke-width: 1.5; }
+.cv-point-label { font-size: 11px; font-weight: 700; text-anchor: middle; fill: var(--text); paint-order: stroke; stroke: var(--cv-frame); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
+.cv-pin { stroke: var(--cv-frame); stroke-width: 2; }
+.cv-pin.a { fill: var(--brand); }
+.cv-pin.b { fill: var(--text); }
+.cv-pin-letter { font-size: 12px; font-weight: 800; text-anchor: middle; pointer-events: none; }
+.cv-pin.a + .cv-pin-letter { fill: var(--brand-contrast); }
+.cv-pin.b + .cv-pin-letter { fill: var(--bg); }
+.cv-pin-shadow { fill: rgba(0, 0, 0, 0.35); }
+
+/* Floating UI */
+.cv-toolbar, .cv-zoom, .cv-chip, .cv-scale, .cv-hint { background: var(--cv-panel); border: 1px solid var(--border-strong); box-shadow: var(--shadow-md); backdrop-filter: none; }
+.cv-toolbar { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 12px; max-width: calc(100% - 24px); overflow-x: auto; scrollbar-width: none; }
+.cv-toolbar::-webkit-scrollbar { display: none; }
+.cv-zoom { position: absolute; left: 12px; bottom: 12px; display: flex; align-items: center; padding: 3px; border-radius: 12px; }
+.cv-btn { appearance: none; display: inline-grid; place-items: center; flex: none; width: 34px; height: 34px; border: 0; border-radius: 9px; background: transparent; color: var(--text-2); cursor: pointer; transition: background 0.12s, color 0.12s, transform 0.12s; }
+.cv-btn:hover:not(:disabled) { background: var(--surface-hover); color: var(--text); }
+.cv-btn:active:not(:disabled) { transform: scale(0.94); }
+.cv-btn[aria-pressed="true"] { background: var(--brand); color: var(--brand-contrast); }
+.cv-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.cv-btn:focus-visible, .cv-pct:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+.cv-sep { flex: none; width: 1px; height: 20px; margin: 0 4px; background: var(--border-strong); }
+.cv-pct { appearance: none; min-width: 52px; height: 34px; border: 0; border-radius: 9px; background: transparent; color: var(--text); font: inherit; font-size: 0.8rem; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; }
+.cv-pct:hover { background: var(--surface-hover); }
+.cv-info { position: absolute; right: 12px; bottom: 12px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: calc(100% - 200px); pointer-events: none; }
+.cv-chip { padding: 5px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 600; color: var(--text); white-space: nowrap; }
+.cv-chip.mono { font-family: var(--font-mono); font-weight: 500; color: var(--text-2); }
+.cv-chip.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
+.cv-scale { position: absolute; left: 12px; bottom: 60px; display: grid; gap: 3px; padding: 5px 9px 6px; border-radius: 8px; font-size: 0.7rem; font-weight: 600; color: var(--text-2); pointer-events: none; }
+.cv-scale i { display: block; height: 5px; border: 1.5px solid var(--text-2); border-top: 0; }
+.cv-hint { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); padding: 7px 14px; border-radius: 999px; font-size: 0.8rem; font-weight: 550; pointer-events: none; animation: fade-in 0.15s both; }
+
+@media (max-width: 640px) {
+  .cv { height: clamp(340px, 62vh, 520px); }
+  .cv-btn { width: 40px; height: 40px; }
+  .cv-pct { height: 40px; }
+  .cv-info { max-width: calc(100% - 24px); bottom: 64px; justify-content: flex-start; left: 12px; right: auto; }
+  .cv-scale { bottom: 116px; }
+}
+@media (prefers-reduced-motion: reduce) { .cv-loading { animation: none; } }
+
+/* Route studio side panel */
+.checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.check-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-2); border: 1px solid var(--border); }
+.check-row strong { display: block; font-size: 0.88rem; }
+.check-row small { color: var(--text-3); font-size: 0.78rem; }
+.check-ico { display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 50%; margin-top: 1px; color: var(--danger); background: var(--danger-soft); }
+.check-row[data-ok="true"] .check-ico { color: var(--brand); background: var(--brand-soft); }
+.verdict { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.shortcuts { display: grid; gap: 2px; margin: 0; }
+.shortcuts > div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 0.84rem; }
+.shortcuts > div:last-child { border-bottom: 0; }
+.shortcuts dt { color: var(--text-2); }
+.shortcuts dd { margin: 0; color: var(--text); text-align: right; }

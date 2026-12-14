@@ -1,0 +1,145 @@
+"use client";
+
+import { PackagePlus, Route as RouteIcon } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { backend } from "@/lib/backend";
+import { Button } from "@/components/ui/Button";
+import { CardHeader, IconChip } from "@/components/ui/primitives";
+import { useToast } from "@/components/ui/Toast";
+import { offsetKm } from "@/lib/geo";
+import { type MapPt, routeIssue } from "@/lib/canvas";
+import { project, unproject } from "@/lib/mapView";
+import { CARGO_PRESETS, VEHICLE_PRESETS } from "@/lib/presets";
+import type { VehicleType } from "@/lib/types";
+import { lineWkt, pointWkt, vectorLiteral } from "@/lib/wkt";
+import { CanvasEditor } from "../canvas/CanvasEditor";
+import { errMessage } from "./errors";
+
+const SAMPLE_ROUTE: MapPt[] = [offsetKm(1.6, 3.3), offsetKm(4.0, 2.9), offsetKm(6.4, 2.1), offsetKm(8.6, 1.6)].map((p) => project(p));
+
+function useSubmit(onDone: () => void, successTitle: string, errorTitle: string) {
+  const { toast } = useToast();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [ok, setOk] = useState(false);
+  async function run(fn: () => PromiseLike<{ error: unknown }>, successDescription?: string) {
+    setBusy(true);
+    setError(null);
+    setOk(false);
+    try {
+      const { error: err } = await fn();
+      if (err) throw err;
+      setOk(true);
+      toast({ tone: "success", title: successTitle, description: successDescription });
+      onDone();
+    } catch (err) {
+      setError(errMessage(err));
+      toast({ tone: "error", title: errorTitle, description: errMessage(err) });
+    } finally {
+      setBusy(false);
+    }
+  }
+  return { busy, error, ok, run };
+}
+
+export function PostLeg({ vehicle, onPosted }: { vehicle: VehicleType; onPosted: () => void }) {
+  const [points, setPoints] = useState<MapPt[]>([]);
+  const { busy, error, ok, run } = useSubmit(onPosted, "Return trip posted", "Couldn't post your return trip");
+  const preset = VEHICLE_PRESETS[vehicle];
+  const issue = routeIssue(points);
+
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    if (issue) return;
+    void run(() =>
+      backend().from("return_legs").insert({
+        route: lineWkt(points.map(([x, y]) => unproject(x, y))),
+        max_detour_meters: Number(f.get("detour")),
+        capacity_kg: Number(f.get("capacity")),
+        cargo_profile: vectorLiteral(preset.profile),
+        depart_at: new Date(String(f.get("depart"))).toISOString(),
+      }),
+    );
+  }
+
+  const [defaultDepart] = useState(() => new Date(Date.now() + 3_600_000).toISOString().slice(0, 16));
+
+  return (
+    <form className="card stack" onSubmit={submit}>
+      <CardHeader icon={<IconChip><RouteIcon size={17} /></IconChip>} title="Post your empty return trip" sub="Draw the road home with the pen. Drag points to adjust, grab the line to add one, Ctrl + scroll to zoom." />
+      <CanvasEditor mode="route" label="Return route canvas" sampleRoute={SAMPLE_ROUTE} onChange={(d) => setPoints(d.route)} />
+      <div className="grid-2">
+        <div className="field">
+          <label htmlFor="detour">Max detour (metres)</label>
+          <input id="detour" name="detour" type="number" min={50} max={3000} step={50} defaultValue={800} required />
+        </div>
+        <div className="field">
+          <label htmlFor="capacity">Spare capacity (kg)</label>
+          <input id="capacity" name="capacity" type="number" min={1} max={2000} defaultValue={preset.capacityKg} required />
+        </div>
+      </div>
+      <div className="field">
+        <label htmlFor="depart">Departure</label>
+        <input id="depart" name="depart" type="datetime-local" defaultValue={defaultDepart} required />
+      </div>
+      {error && <div className="alert" role="alert">{error}</div>}
+      <div className="btn-row">
+        <Button variant="primary" loading={busy} disabled={!!issue}>{busy ? "Posting…" : "Post return leg"}</Button>
+        {ok && <span className="badge green" role="status">Posted</span>}
+        {issue && points.length === 0 && <span className="muted small">{issue}</span>}
+      </div>
+    </form>
+  );
+}
+
+export function PostRequest({ onPosted }: { onPosted: () => void }) {
+  const [pickup, setPickup] = useState<MapPt | null>(null);
+  const [dropoff, setDropoff] = useState<MapPt | null>(null);
+  const [cargo, setCargo] = useState("bread");
+  const [note, setNote] = useState(CARGO_PRESETS.bread.note);
+  const { busy, error, ok, run } = useSubmit(onPosted, "Delivery posted", "Couldn't post your delivery");
+
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!pickup || !dropoff) return;
+    const f = new FormData(e.currentTarget);
+    void run(() =>
+      backend().from("delivery_requests").insert({
+        pickup: pointWkt(unproject(...pickup)),
+        dropoff: pointWkt(unproject(...dropoff)),
+        payload_kg: Number(f.get("payload")),
+        handling_note: note.trim(),
+        cargo_profile: vectorLiteral(CARGO_PRESETS[cargo].profile),
+      }),
+    );
+  }
+
+  return (
+    <form className="card stack" onSubmit={submit}>
+      <CardHeader icon={<IconChip tone="amber"><PackagePlus size={17} /></IconChip>} title="Post a delivery" sub="Drop pin A for the pickup, then B for the drop-off. Drag pins to adjust. Rivals only ever see zone labels." />
+      <CanvasEditor mode="pins" label="Pickup and drop-off canvas" onChange={(d) => { setPickup(d.pickup); setDropoff(d.dropoff); }} />
+      <div className="grid-2">
+        <div className="field">
+          <label htmlFor="cargo">Cargo</label>
+          <select id="cargo" value={cargo} onChange={(e) => { setCargo(e.target.value); setNote(CARGO_PRESETS[e.target.value].note); }}>
+            {Object.entries(CARGO_PRESETS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="payload">Payload (kg)</label>
+          <input id="payload" name="payload" type="number" min={0.5} max={2000} step={0.5} defaultValue={15} required />
+        </div>
+      </div>
+      <div className="field">
+        <label htmlFor="note">Handling note (translated for the driver)</label>
+        <textarea id="note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} required />
+      </div>
+      {error && <div className="alert" role="alert">{error}</div>}
+      <div className="btn-row">
+        <Button variant="primary" loading={busy} disabled={!pickup || !dropoff}>{busy ? "Posting…" : "Post delivery request"}</Button>
+        {ok && <span className="badge green" role="status">Posted</span>}
+      </div>
+    </form>
+  );
+}

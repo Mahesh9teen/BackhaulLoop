@@ -1,0 +1,11 @@
+{
+  "name": "nightly-rematch",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Nightly BackhaulLoop job: re-match waiting deliveries and rebuild CO2 / savings rollups",
+  "dependencies": {
+    "@aws-amplifygen3/backend-client-js": "^1.0.0",
+    "@aws-sdk/credential-providers": "^3.1188.0"
+  }
+}

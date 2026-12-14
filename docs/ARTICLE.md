@@ -1,0 +1,48 @@
+# BackhaulLoop: filling every empty return trip on AWS Amplify
+
+*Draft for Builder Center · tag `#commercial-potential`. Replace the `<…>` placeholders after you deploy, and keep the claims you can still stand behind.*
+
+## 1. Overview of the build
+
+BackhaulLoop matches an empty delivery van's drive home with another small business's waiting delivery along the exact same road. It is a Next.js app on the new AWS Amplify. The Amplify backend gives me managed Better Auth, PostgreSQL 17 and a PostgREST-compatible data API. Around that sit Amazon S3 (crate-condition photos), Amazon Translate (handling notes for drivers who read a different language) and an AWS Lambda that runs every night: it proposes safe loops for deliveries still waiting and rebuilds the CO₂ and savings rollups.
+
+You can try it without an account at `<live URL>`: five pre-seeded neighbourhood businesses (a farm, a bakery, a florist, a roaster and a creamery) start with red dashed empty return legs. One click on *Run Cooperative Match* turns them into green pooled loops and shows the money saved, the empty kilometres put to work and the CO₂ avoided. In the seeded scenario that is four loops, $32.61 saved, 16.5 km and 3.6 kg of CO₂ (illustrative pricing assumptions, listed in the repo). Real accounts let producers draw a return route, post a delivery, accept a loop and upload photos.
+
+## 2. Why it matters
+
+Urban farms, sourdough micro-bakeries, florists, coffee roasters and creameries drive a van out full and home empty. Small producers can lose 25–40% of their margin to that empty mile, or they hand about 30% of every order to a courier app that stacks crates, crushes delicate goods and sees their customer list. My user is the baker who delivers 20 loaves to cafés at 6 a.m. and drives back with nothing, while a florist two streets away pays for a courier to move wedding bouquets in the same direction.
+
+Two things make naive matching dangerous, and they shaped the design. **Cargo safety**: bread must not ride beside compost, and florals can't go in an unrefrigerated van. **Competitor privacy**: the baker and the café next door may be rivals, so nobody should see anyone's exact addresses until both sides agree.
+
+## 3. The "aha" moment
+
+The aha was realising that one ordinary PostgreSQL 17 database can do the whole job in a single ACID transaction. PostGIS decides whether a request lies along a driver's route, and, with `ST_LineLocatePoint`, whether the drop-off comes after the pickup so the van never backtracks. pgvector stores 8-dimension cargo profiles so incompatible pairings are blocked and safe ones are ranked. And row-level security enforces the privacy rule: a rival can't read a delivery's exact coordinates even by calling the API directly, because the policy only lets the sender, or the matched driver after **both** accepted, select the row. No separate GIS service, vector database or authorization layer.
+
+The unglamorous aha came from running the real thing. Amplify's **local backend image doesn't ship PostGIS**, so a migration that creates the extension stops `local run`. I split the schema: an extension-free migration runs locally; the geospatial one deploys to `preview`. Because I couldn't test PostGIS in the local backend, I wrote a script that applies the real migrations to a throwaway Postgres 17 with PostGIS and pgvector and asserts the behaviour. It catches a rival reading an address, a backtracking request being matched, and a client forging a ledger row.
+
+## 4. A tip and a community resource
+
+Use the **`aws-amplify` skill in the AWS Agent Toolkit** (`aws agent-toolkit add-skill --skill-name aws-amplify`). It teaches your coding agent the `aws amplifygen3` commands, so "add a table with RLS, run it locally, deploy to preview" becomes a loop the agent can repeat. Pair it with the official docs pages on *Secure your data* and *Extensions*: the RLS rules there (`(select auth.uid())`, an owner policy per operation, security-definer functions with a fixed `search_path`) are exactly what I followed.
+
+## 5. What I learned and would do differently
+
+* **Test RLS with real JWT identities first.** My SQL tests switch the acting user for every assertion, and they found column-grant issues before any UI existed.
+* **Know the config defaults.** Any non-empty `backend.auth` block *replaces* the defaults, so password sign-up silently stopped working until I enabled `emailAndPassword` explicitly. I only found that by running the real local backend.
+* **Build the no-login simulator first.** Judges and users see the value in ten seconds without creating an account.
+* **Check every service's free tier separately.** The Amplify plan doesn't cover the S3 bucket or Translate, and Basic backends pause after seven idle days, so I added a keep-warm workflow that queries the database.
+* **Give scheduled jobs the least privilege.** The nightly Lambda has no public URL and can connect to one backend branch; its two SQL functions are `service_role`-only. I also hid the neighbourhood totals until three businesses contribute, because "anonymous" numbers from a tiny network can still expose one competitor.
+* **Next time:** email the overnight proposals (Amazon SES) and use real map tiles.
+
+## 6. What it costs to run
+
+| Item | Cost |
+|---|---|
+| Amplify Basic plan (hosting, PostgreSQL, Better Auth, data API) | $0 / month within 5 vCPU-hours, 400 GB-hours, 100 BCU-hours, 1 GB database, 100 GB transfer and 1M requests |
+| Amazon S3 (crate photos) | AWS free tier: 5 GB for the first 12 months, then cents |
+| Amazon Translate | AWS free tier: 2M characters per month for the first 12 months |
+| AWS Lambda + EventBridge Scheduler (nightly job) | One short run a night, far inside the always-free Lambda and Scheduler allowances |
+| Third-party LLM or map APIs | none |
+
+That is roughly **$0 per month** for a demo, with S3 and Translate falling back to pennies after their free tiers. If it outgrows Basic, Amplify Pro is $20 per month.
+
+**Links:** live app `<URL>` · code `<GitHub URL>` · demo `<video URL>`

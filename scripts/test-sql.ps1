@@ -1,0 +1,36 @@
+# Applies the real migrations to a throwaway Postgres 17 (PostGIS + pgvector) and runs the RLS/matching assertions.
+# Needs Docker. Usage: pwsh scripts/test-sql.ps1
+$ErrorActionPreference = "Stop"
+$root = Split-Path $PSScriptRoot -Parent
+$name = "bhl-sql-test"
+$pw = "pw"
+
+$ErrorActionPreference = "Continue"
+docker rm -f $name 2>&1 | Out-Null
+$ErrorActionPreference = "Stop"
+docker run -d --name $name -e POSTGRES_PASSWORD=$pw pgvector/pgvector:pg17 | Out-Null
+try {
+  Write-Host "Starting Postgres and installing PostGIS..."
+  docker exec $name bash -c "apt-get update -qq && apt-get install -y -qq postgresql-17-postgis-3 >/dev/null" | Out-Null
+  $ready = $false
+  1..30 | ForEach-Object {
+    if (-not $ready) { docker exec $name pg_isready -U postgres 2>$null | Out-Null; if ($LASTEXITCODE -eq 0) { $ready = $true } else { Start-Sleep 1 } }
+  }
+  if (-not $ready) { throw "Postgres did not become ready" }
+
+  function Run-Sql($file) {
+    Write-Host "  applying $(Split-Path $file -Leaf)"
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    $out = Get-Content -Raw $file | docker exec -i $name psql -U postgres -v ON_ERROR_STOP=1 -q -t -A -f - 2>&1
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = $prev
+    if ($code -ne 0) { $out | Where-Object { "$_" -match 'ERROR|FAILED|DETAIL|CONTEXT' } | ForEach-Object { Write-Host $_ }; throw "Failed: $file" }
+    if ("$out" -match 'ALL SQL TESTS PASSED') { Write-Host "  ALL SQL TESTS PASSED" }
+  }
+
+  Run-Sql (Join-Path $root "tests/sql/00_amplify_shim.sql")
+  Get-ChildItem (Join-Path $root "migrations") -Filter *.sql | Sort-Object Name | ForEach-Object { Run-Sql $_.FullName }
+  Run-Sql (Join-Path $root "tests/sql/rls_and_matching.test.sql")
+} finally {
+  docker rm -f $name | Out-Null
+}

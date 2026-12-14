@@ -1,0 +1,97 @@
+"use client";
+
+import { PiggyBank } from "lucide-react";
+import { useMemo } from "react";
+import { AreaChart } from "@/components/charts/Charts";
+import { LoopsView } from "./LoopsView";
+import { RequireAuth } from "@/components/shell/RequireAuth";
+import { useAccount } from "@/components/shell/AccountProvider";
+import { PostLeg, PostRequest } from "@/components/account/PostForms";
+import { ProfileForm } from "@/components/account/ProfileForm";
+import { CardHeader, EmptyState, IconChip, PageHead } from "@/components/ui/primitives";
+import { Kpi } from "./Kpi";
+import { Leaf, Repeat2, Truck, Wallet } from "lucide-react";
+import { formatUsd } from "@/lib/chartMath";
+
+export function FleetPage() {
+  const { user, profile, bump } = useAccount();
+  return (
+    <>
+      <PageHead title="Fleet DNA" description="Describe your vehicle and driver language. It decides which cargo your van can carry safely and which language handling notes arrive in." />
+      <RequireAuth needsProfile={false}>
+        {user && <ProfileForm userId={user.id} profile={profile} onSaved={bump} />}
+      </RequireAuth>
+    </>
+  );
+}
+
+export function RoutesPage() {
+  const { profile, bump } = useAccount();
+  return (
+    <>
+      <PageHead title="Return trips" description="Trace the road your van drives home empty. Neighbours' deliveries along it become your extra revenue." />
+      <RequireAuth>{profile && <PostLeg vehicle={profile.vehicle_type} onPosted={bump} />}</RequireAuth>
+    </>
+  );
+}
+
+export function DeliveriesPage() {
+  const { bump } = useAccount();
+  return (
+    <>
+      <PageHead title="Deliveries" description="Post something that needs to move. Exact pickup and drop-off stay private until a driver and you both accept." />
+      <RequireAuth><PostRequest onPosted={bump} /></RequireAuth>
+    </>
+  );
+}
+
+export function LoopsPage() {
+  return (
+    <>
+      <PageHead title="My loops" description="Find safe matches, run the blind handshake, and log crate photos as proof of condition." />
+      <RequireAuth><LoopsView /></RequireAuth>
+    </>
+  );
+}
+
+export function LedgerPage() {
+  const { ledger } = useAccount();
+  const totals = useMemo(
+    () => ledger.reduce((s, r) => ({ saved: s.saved + Number(r.saved_usd), earned: s.earned + Number(r.earned_usd), km: s.km + Number(r.empty_km_cut), co2: s.co2 + Number(r.co2_kg), loops: s.loops + r.loops }), { saved: 0, earned: 0, km: 0, co2: 0, loops: 0 }),
+    [ledger],
+  );
+  const area = [...ledger].reverse().map((r) => ({ label: r.month.slice(0, 7), value: Number(r.saved_usd) + Number(r.earned_usd) }));
+  return (
+    <>
+      <PageHead title="Savings ledger" description="Every closed loop credits both businesses. Rows are written only by the database, never by the browser." />
+      <RequireAuth>
+        <div className="kpis">
+          <Kpi label="Saved" value={totals.saved} format={formatUsd} icon={<Wallet size={16} />} good />
+          <Kpi label="Earned" value={totals.earned} format={formatUsd} icon={<PiggyBank size={16} />} good />
+          <Kpi label="Empty km used" value={totals.km} format={(n) => `${n.toFixed(1)} km`} icon={<Truck size={16} />} />
+          <Kpi label="CO₂ avoided" value={totals.co2} format={(n) => `${n.toFixed(1)} kg`} icon={<Leaf size={16} />} />
+        </div>
+        <div className="card">
+          <CardHeader icon={<IconChip tone="amber"><PiggyBank size={17} /></IconChip>} title="Monthly ledger" sub={`${totals.loops} loop${totals.loops === 1 ? "" : "s"} closed`} />
+          {ledger.length === 0 ? (
+            <EmptyState icon={<Repeat2 size={18} />} title="No closed loops yet">Close a loop with crate photos and your savings appear here.</EmptyState>
+          ) : (
+            <div className="stack">
+              {area.length > 1 && <AreaChart data={area} format={(n) => `$${n}`} height={200} />}
+              <div className="table-wrap">
+                <table className="table">
+                  <thead><tr><th>Month</th><th className="num">Saved</th><th className="num">Earned</th><th className="num">Empty km</th><th className="num">CO₂ kg</th><th className="num">Loops</th></tr></thead>
+                  <tbody>
+                    {ledger.map((l) => (
+                      <tr key={l.month}><td>{l.month}</td><td className="num">{formatUsd(Number(l.saved_usd))}</td><td className="num">{formatUsd(Number(l.earned_usd))}</td><td className="num">{l.empty_km_cut}</td><td className="num">{l.co2_kg}</td><td className="num">{l.loops}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      </RequireAuth>
+    </>
+  );
+}

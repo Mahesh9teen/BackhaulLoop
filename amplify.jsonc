@@ -1,0 +1,18 @@
+{
+  "name": "backhaulloop",
+  "env": {
+    "production": {},
+    "preview": {}
+  },
+  "deploy": {
+    "install": "npm ci",
+    "build": "npx @aws-amplifygen3/adapter-nextjs",
+    "output_directory": ".amplify"
+  },
+  "backend": {
+    "auth": {
+      "appName": "BackhaulLoop",
+      "emailAndPassword": { "enabled": true, "minPasswordLength": 8 }
+    }
+  }
+}

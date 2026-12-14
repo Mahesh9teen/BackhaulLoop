@@ -1,0 +1,316 @@
+"use client";
+
+import { AnimatePresence, motion, type PanInfo } from "framer-motion";
+import {
+  ArrowUpRight,
+  ChevronsUpDown,
+  Command as CommandIcon,
+  Home,
+  LayoutDashboard,
+  LogIn,
+  LogOut,
+  Menu,
+  Moon,
+  PackagePlus,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PenTool,
+  PiggyBank,
+  Radar,
+  Repeat2,
+  Route,
+  Search,
+  Sun,
+  Truck,
+  UserPlus,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useCommandPalette, useRegisterCommands, type Command } from "@/components/command/CommandProvider";
+import { SearchButton } from "@/components/motion/SearchButton";
+import { Button } from "@/components/ui/Button";
+import { Dropdown, type MenuEntry } from "@/components/ui/Dropdown";
+import { Modal, useLayer } from "@/components/ui/Modal";
+import { Badge } from "@/components/ui/primitives";
+import { useToast } from "@/components/ui/Toast";
+import { useMediaQuery } from "@/lib/useIsClient";
+import { useStoredState } from "@/lib/useStoredState";
+import { useAccount } from "./AccountProvider";
+import { Logo } from "./Logo";
+import { ThemeToggle } from "./ThemeToggle";
+
+interface NavItem {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  badge?: string;
+}
+
+const WORKSPACE: NavItem[] = [
+  { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
+  { href: "/dashboard/simulator", label: "Live simulator", icon: Radar, badge: "Live" },
+  { href: "/dashboard/studio", label: "Route studio", icon: PenTool, badge: "New" },
+];
+const FLEET: NavItem[] = [
+  { href: "/dashboard/fleet", label: "Fleet DNA", icon: Truck },
+  { href: "/dashboard/routes", label: "Return trips", icon: Route },
+  { href: "/dashboard/deliveries", label: "Deliveries", icon: PackagePlus },
+  { href: "/dashboard/loops", label: "My loops", icon: Repeat2 },
+  { href: "/dashboard/ledger", label: "Savings ledger", icon: PiggyBank },
+];
+const ALL = [...WORKSPACE, ...FLEET];
+
+const isActive = (pathname: string, href: string) => (href === "/dashboard" ? pathname === href : pathname.startsWith(href));
+
+function Item({ item, pathname, collapsed, onNavigate, pillId }: { item: NavItem; pathname: string; collapsed: boolean; onNavigate: () => void; pillId: string }) {
+  const Icon = item.icon;
+  const active = isActive(pathname, item.href);
+  return (
+    <Link href={item.href} className="nav-item" aria-current={active ? "page" : undefined} data-tip={collapsed ? item.label : undefined} onClick={onNavigate}>
+      {active && <motion.span layoutId={pillId} className="nav-pill" transition={{ type: "spring", stiffness: 520, damping: 38 }} />}
+      <Icon size={18} />
+      <span className="nav-label">{item.label}</span>
+      {item.badge && <span className="nav-badge">{item.badge}</span>}
+    </Link>
+  );
+}
+
+function NavList({ pathname, collapsed, onNavigate, pillId }: { pathname: string; collapsed: boolean; onNavigate: () => void; pillId: string }) {
+  return (
+    <nav className="stack" style={{ gap: 2 }}>
+      <div className="sb-section">Workspace</div>
+      {WORKSPACE.map((i) => <Item key={i.href} item={i} pathname={pathname} collapsed={collapsed} onNavigate={onNavigate} pillId={pillId} />)}
+      <div className="sb-section">Your fleet</div>
+      {FLEET.map((i) => <Item key={i.href} item={i} pathname={pathname} collapsed={collapsed} onNavigate={onNavigate} pillId={pillId} />)}
+    </nav>
+  );
+}
+
+function SidebarFooter({ collapsed, onNavigate, onSignOut }: { collapsed: boolean; onNavigate: () => void; onSignOut: () => void }) {
+  const { user, profile } = useAccount();
+  const initial = (profile?.business_name ?? user?.email ?? "?").charAt(0).toUpperCase();
+  return (
+    <>
+      <Link href="/" className="nav-item" data-tip={collapsed ? "Back to site" : undefined} onClick={onNavigate}>
+        <Home size={18} />
+        <span className="nav-label">Back to site</span>
+        <ArrowUpRight size={14} className="faint" />
+      </Link>
+      {user ? (
+        <div className="sb-user">
+          <span className="avatar">{initial}</span>
+          <div className="who">
+            <b>{profile?.business_name ?? "Set up your profile"}</b>
+            <span>{user.email}</span>
+          </div>
+          {!collapsed && (
+            <button type="button" className="btn ghost small icon" style={{ marginLeft: "auto" }} onClick={onSignOut} aria-label="Sign out" title="Sign out"><LogOut size={15} /></button>
+          )}
+        </div>
+      ) : (
+        <Link href="/account" className="btn primary" onClick={onNavigate} title="Sign in">
+          <LogIn size={16} />
+          <span className="nav-label">Sign in</span>
+        </Link>
+      )}
+    </>
+  );
+}
+
+export function AppShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const { user, profile, ready, configured, signOut } = useAccount();
+  const { toast } = useToast();
+  const { setOpen: openPalette } = useCommandPalette();
+  const [collapsedValue, setCollapsed] = useStoredState("bhl-sidebar", "expanded");
+  const [theme, setTheme] = useStoredState("bhl-theme", "light");
+  const collapsed = collapsedValue === "collapsed";
+  const isMobile = useMediaQuery("(max-width: 960px)");
+  const [drawer, setDrawer] = useState(false);
+  const [confirmOut, setConfirmOut] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const drawerRef = useRef<HTMLElement>(null);
+
+  const drawerOpen = drawer && isMobile;
+  const closeDrawer = () => setDrawer(false);
+  useLayer(drawerOpen, closeDrawer, drawerRef);
+
+  const current = ALL.find((i) => isActive(pathname, i.href));
+
+  const commands = useMemo<Command[]>(
+    () =>
+      user
+        ? [{ id: "acct:signout", label: "Sign out", group: "Account", icon: <LogOut size={16} />, keywords: ["logout", "exit"], run: () => setConfirmOut(true) }]
+        : [],
+    [user],
+  );
+  useRegisterCommands("shell", commands);
+
+  const doSignOut = async () => {
+    setSigningOut(true);
+    try {
+      await signOut();
+      setConfirmOut(false);
+      toast({ tone: "success", title: "Signed out", description: "See you next run." });
+    } catch {
+      toast({ tone: "error", title: "Couldn't sign out", description: "Please try again." });
+    } finally {
+      setSigningOut(false);
+    }
+  };
+
+  const onDragEnd = (_: unknown, info: PanInfo) => {
+    if (info.offset.x < -80 || info.velocity.x < -450) closeDrawer();
+  };
+
+  const initial = (profile?.business_name ?? user?.email ?? "?").charAt(0).toUpperCase();
+  const menuItems: MenuEntry[] = user
+    ? [
+        { kind: "header", id: "who", title: profile?.business_name ?? "Your account", subtitle: user.email },
+        { kind: "separator", id: "s1" },
+        { id: "fleet", label: "Fleet DNA", icon: <Truck size={15} />, href: "/dashboard/fleet" },
+        { id: "ledger", label: "Savings ledger", icon: <PiggyBank size={15} />, href: "/dashboard/ledger" },
+        { id: "palette", label: "Command palette", icon: <CommandIcon size={15} />, hint: "Ctrl K", onSelect: () => openPalette(true) },
+        { id: "theme", label: theme === "light" ? "Dark theme" : "Light theme", icon: theme === "light" ? <Moon size={15} /> : <Sun size={15} />, onSelect: () => setTheme(theme === "light" ? "dark" : "light") },
+        { kind: "separator", id: "s2" },
+        { id: "out", label: "Sign out", icon: <LogOut size={15} />, danger: true, onSelect: () => setConfirmOut(true) },
+      ]
+    : [
+        { kind: "header", id: "who", title: "Guest mode", subtitle: "The simulator works without an account" },
+        { kind: "separator", id: "s1" },
+        { id: "in", label: "Sign in", icon: <LogIn size={15} />, href: "/account" },
+        { id: "up", label: "Create an account", icon: <UserPlus size={15} />, href: "/account" },
+        { id: "palette", label: "Command palette", icon: <CommandIcon size={15} />, hint: "Ctrl K", onSelect: () => openPalette(true) },
+        { id: "theme", label: theme === "light" ? "Dark theme" : "Light theme", icon: theme === "light" ? <Moon size={15} /> : <Sun size={15} />, onSelect: () => setTheme(theme === "light" ? "dark" : "light") },
+      ];
+
+  return (
+    <div className="shell" data-collapsed={collapsed}>
+      {!isMobile && (
+        <aside className="sidebar" aria-label="Primary">
+          <Logo href="/" className="sb-brand" />
+          <NavList pathname={pathname} collapsed={collapsed} onNavigate={() => {}} pillId="nav-pill" />
+          <div className="sb-spacer" />
+          <button type="button" className="sb-collapse" onClick={() => setCollapsed(collapsed ? "expanded" : "collapsed")} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-pressed={collapsed}>
+            {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+            <span className="sb-collapse-label">Collapse</span>
+          </button>
+          <SidebarFooter collapsed={collapsed} onNavigate={() => {}} onSignOut={() => setConfirmOut(true)} />
+        </aside>
+      )}
+
+      <AnimatePresence>
+        {drawerOpen && (
+          <>
+            <motion.div key="scrim" className="drawer-scrim" onClick={closeDrawer} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} aria-hidden="true" />
+            <motion.aside
+              key="drawer"
+              ref={drawerRef}
+              className="drawer"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Navigation menu"
+              tabIndex={-1}
+              initial={{ x: "-104%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "-104%" }}
+              transition={{ type: "spring", stiffness: 380, damping: 36 }}
+              drag="x"
+              dragConstraints={{ left: -320, right: 0 }}
+              dragElastic={{ left: 0.2, right: 0 }}
+              onDragEnd={onDragEnd}
+            >
+              <div className="row-between" style={{ flexWrap: "nowrap" }}>
+                <Logo href="/" className="sb-brand" />
+                <button type="button" className="btn ghost small icon" onClick={closeDrawer} aria-label="Close menu"><X size={16} /></button>
+              </div>
+              <NavList pathname={pathname} collapsed={false} onNavigate={closeDrawer} pillId="nav-pill-drawer" />
+              <div className="sb-spacer" />
+              <SidebarFooter collapsed={false} onNavigate={closeDrawer} onSignOut={() => { closeDrawer(); setConfirmOut(true); }} />
+              <p className="xs faint" style={{ margin: "6px 4px 0" }}>Tip: swipe left to close.</p>
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
+
+      <div className="main">
+        <header className="topbar">
+          <button type="button" className="btn ghost small icon menu-btn" onClick={() => setDrawer(true)} aria-label="Open menu" aria-expanded={drawerOpen}><Menu size={18} /></button>
+          <div className="crumbs">
+            <span>Dashboard</span>
+            <span aria-hidden="true">/</span>
+            <b>{current?.label ?? "Overview"}</b>
+          </div>
+          <div className="grow" />
+          <SearchButton />
+          {configured && ready && !user && <Badge tone="amber" dot>Guest</Badge>}
+          <Dropdown
+            label="Account menu"
+            items={menuItems}
+            width={260}
+            trigger={(props, open) => (
+              <button type="button" className="user-btn" {...props} aria-label="Account menu" data-open={open}>
+                <span className="avatar">{user ? initial : "G"}</span>
+                <span className="user-name">{user ? (profile?.business_name ?? "Account") : "Guest"}</span>
+                <ChevronsUpDown size={14} className="faint" aria-hidden="true" />
+              </button>
+            )}
+          />
+          <ThemeToggle />
+        </header>
+        <main className="content" id="main">{children}</main>
+      </div>
+
+      <nav className="bottom-nav" aria-label="Quick navigation">
+        {[
+          { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
+          { href: "/dashboard/simulator", label: "Simulator", icon: Radar },
+        ].map(({ href, label, icon: Icon }) => {
+          const active = isActive(pathname, href);
+          return (
+            <Link key={href} href={href} className="bn-item" aria-current={active ? "page" : undefined}>
+              {active && <motion.span layoutId="bn-indicator" className="bn-indicator" transition={{ type: "spring", stiffness: 520, damping: 38 }} />}
+              <Icon size={20} />
+              {label}
+            </Link>
+          );
+        })}
+        <button type="button" className="bn-item" onClick={() => openPalette(true)} aria-label="Search">
+          <Search size={20} />
+          Search
+        </button>
+        {(() => {
+          const active = isActive(pathname, "/dashboard/loops");
+          return (
+            <Link href="/dashboard/loops" className="bn-item" aria-current={active ? "page" : undefined}>
+              {active && <motion.span layoutId="bn-indicator" className="bn-indicator" transition={{ type: "spring", stiffness: 520, damping: 38 }} />}
+              <Repeat2 size={20} />
+              My loops
+            </Link>
+          );
+        })()}
+        <button type="button" className="bn-item" onClick={() => setDrawer(true)} aria-expanded={drawerOpen} aria-label="Open full menu">
+          <Menu size={20} />
+          Menu
+        </button>
+      </nav>
+
+      <Modal
+        open={confirmOut}
+        onClose={() => !signingOut && setConfirmOut(false)}
+        title="Sign out of BackhaulLoop?"
+        description="Your posted routes, loops and ledger stay saved. You can sign back in any time."
+        size="sm"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setConfirmOut(false)} disabled={signingOut}>Stay signed in</Button>
+            <Button variant="danger" loading={signingOut} icon={<LogOut size={15} />} onClick={() => void doSignOut()}>Sign out</Button>
+          </>
+        }
+      />
+    </div>
+  );
+}

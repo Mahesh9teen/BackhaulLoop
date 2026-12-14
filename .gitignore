@@ -2,6 +2,8 @@
 
 # dependencies
 /node_modules
+functions/**/node_modules/
+.aws-sam/
 /.pnp
 .pnp.*
 .yarn/*
@@ -30,8 +32,14 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# env files (never commit real values; the example file is safe)
 .env*
+!.env.example
+
+# amplify local state and secrets (commit amplify.jsonc and migrations/)
+.secrets/
+amplify.local.json
+.amplify/
 
 # vercel
 .vercel
@@ -39,3 +47,5 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+/amplify.local.json

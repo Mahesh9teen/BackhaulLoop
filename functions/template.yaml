@@ -1,0 +1,40 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: BackhaulLoop nightly job (re-match waiting deliveries, rebuild CO2 and savings rollups)
+
+Parameters:
+  BackendUrl:
+    Type: String
+    Description: BackendUrl from `aws amplifygen3 backend info --env <env> --output json`
+  BranchArn:
+    Type: String
+    Description: BranchArn from the same command; the only backend this function may connect to
+
+Resources:
+  NightlyRematch:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: nightly-rematch/
+      Handler: index.handler
+      Runtime: nodejs24.x
+      Architectures: [arm64]
+      MemorySize: 256
+      Timeout: 60
+      Environment:
+        Variables:
+          AMPLIFY_BACKEND_URL: !Ref BackendUrl
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: amplifygen3:Connect
+              Resource: !Ref BranchArn
+      Events:
+        Nightly:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: cron(0 2 * * ? *)
+
+Outputs:
+  FunctionName:
+    Description: Use with `aws lambda invoke` and `aws logs tail`
+    Value: !Ref NightlyRematch

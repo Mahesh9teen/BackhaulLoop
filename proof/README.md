@@ -1,0 +1,28 @@
+# Agent Toolkit proof
+
+The hackathon requires proof that the **Amplify skill was installed in the AWS Agent Toolkit and used to build the app**. Evidence must come from your own machine and AWS account, so it can't be generated for you. Add the files below to this folder.
+
+## Steps
+
+```bash
+aws --version                                         # AWS CLI v2 (amplifygen3 + agent-toolkit subcommands)
+aws login                                             # sign in with your console credentials
+aws agent-toolkit add-skill --skill-name aws-amplify  # install the Amplify skill
+```
+
+Restart your coding agent, then ask it to do real Amplify work in this repo, for example:
+
+> Deploy my app to Amplify and give me the preview URL.
+> Add a due-date… / Test my RLS policy locally and deploy to preview.
+
+## Evidence to commit
+
+| File | What it should show |
+|---|---|
+| `01-cli-version.png` | `aws --version` and `aws amplifygen3 help` |
+| `02-add-skill.png` | the `aws agent-toolkit add-skill --skill-name aws-amplify` command and its success output |
+| `03-agent-uses-skill.png` | your coding agent running `aws amplifygen3 …` commands because of the skill (migration create/apply, local run, deploy) |
+| `04-deploy-output.png` | the `Visit:` line for your preview/production URL |
+| `05-amplify-console-plan.png` | the Amplify console showing the **Basic** plan |
+
+Redact account IDs and tokens before committing.

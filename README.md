@@ -1,36 +1,178 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# BackhaulLoop
 
-## Getting Started
+**Match an empty delivery van's return trip with another local small business's waiting delivery along the exact same road, with automated cargo-safety and blind competitor privacy.**
 
-First, run the development server:
+Built for the AWS Builder Center **"Amplify Your Ideas"** hackathon · category tag **#commercial-potential**.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+| | |
+|---|---|
+| **Who it's for** | Urban farms, sourdough micro-bakeries, florists, coffee roasters, creameries and independent cafés |
+| **Problem** | Small producers lose 25–40% of margin driving empty vans home, or pay ~30% courier commissions to apps that crush delicate goods and leak customer lists |
+| **Live app** | `<add your Amplify production URL>` (the simulator needs no login) |
+| **Demo video** | `<add link>` · **Article** `<add link>` |
+
+> The simulator's prices, savings and CO₂ numbers use illustrative assumptions (see [`lib/economics.ts`](lib/economics.ts)), not market quotes.
+
+## What it does
+
+1. **Zero-login simulator** (`/dashboard/simulator`): five pre-seeded neighbourhood businesses with red dashed empty return legs. *Run Cooperative Match* plays a short staged "matching" animation, then turns them into green pooled loops with live $ saved, empty km put to work and kg CO₂ avoided.
+2. **Directional corridor matching**: both pickup and drop-off must sit inside the driver's detour limit, and the drop-off must come *after* the pickup along the road (`ST_LineLocatePoint`), so a van never backtracks.
+3. **Cargo-safety vectors** (pgvector): vans and cargo are 8-dimension profiles. Hard rules block unsafe pairings (fish/compost next to wedding florals, cargo needing 4 °C in an ambient van); the vector distance ranks the safe ones.
+4. **Blind competitor privacy** (Postgres RLS): rivals see only zone labels (`Zone B → Zone E · +1.4 km · $11.97 split`). Exact addresses unlock only after **both** sides click *Accept Loop*. Toggle *Rival / Sender / Driver view* in the simulator.
+5. **Multilingual S3 handoff**: handling notes are translated for the driver with Amazon Translate (offline phrasebook fallback), crate photos go to Amazon S3 via presigned URLs, and closing the loop credits both businesses' monthly Savings Ledger.
+6. **Real accounts** (Better Auth, `/account` and the dashboard): sign up, set your Fleet DNA, draw a return route or drop pins, find matches, propose, accept, upload photos, and watch your savings ledger.
+
+## Product tour
+
+| Route | What it is | Login |
+|---|---|---|
+| `/` | Landing page: hero with animated product preview, problem, feature bento, how it works, architecture, cost | none |
+| `/dashboard` | Overview: KPI cards, area/bar/donut charts, loops table, safety guardrails, live system status | none |
+| `/dashboard/simulator` | The live simulator and blind-privacy handshake | none |
+| `/dashboard/studio` | **Route studio**: a Figma-style pan/zoom canvas to draw a return route and drop pickup/drop-off pins, with a live corridor check | none |
+| `/dashboard/fleet` · `routes` · `deliveries` · `loops` · `ledger` | The real producer workflow (same Better Auth + RLS calls as before) | required |
+| `/account` | Split-screen sign-in / sign-up | none |
+
+## Design system
+
+A single hand-built system, no UI framework, light-first: `#F8FAFC` canvas, white surfaces, navy `#172554` and blue `#2563EB` for identity, teal `#0D9488` for primary actions and positive highlights, plus semantic success/warning/error/info colours. [`app/styles/`](app/styles) holds the tokens (an 8px spacing scale, a type scale of display 48-64 / page 28-36 / section 20-24 / card 16-18 / body 14-16 / supporting 12-13, flat colours instead of gradients, no glass blur), base, components, app-shell, landing and canvas styles. A dark variant is one click away, persisted and applied before paint so it never flashes. [`components/ui/`](components/ui) has the primitives (`Button` with loading state, `Badge`, `Skeleton`, `EmptyState`, `Reveal`), [`components/charts/`](components/charts) has dependency-free SVG charts built on tested math ([`lib/chartMath.ts`](lib/chartMath.ts)), and [`components/shell/`](components/shell) has the collapsible sidebar (persisted, tooltips when collapsed, a drawer on mobile). Icons are [Lucide](https://lucide.dev); the font is Geist, self-hosted via the `geist` package, so the build needs no network fetch for fonts. Motion respects `prefers-reduced-motion`.
+
+## Interactions
+
+Animation uses [Framer Motion](https://motion.dev) (`framer-motion` 15, React 19 compatible); everything below is wired to real behaviour.
+
+| Feature | Where | Notes |
+|---|---|---|
+| **Route canvas** | `/dashboard/studio`, and the Return trips / Deliveries forms | Design-tool style editor ([`components/canvas`](components/canvas)): pen, select and hand tools; drag points; grab a line to insert a point; undo/redo; snap to grid; Ctrl + scroll or pinch to zoom around the cursor; drag, Space + drag or arrows to pan; scale bar and coordinates. Keyboard-operable (Enter places a point, arrows nudge it). The route is validated by the same 100 m minimum the database enforces |
+| **Corridor check** | `/dashboard/studio` | Draw a route, drop pins and move the detour slider to see, live, whether the corridor and no-backtracking rules would match them |
+| **Command palette** | `Ctrl/⌘ + K` anywhere, or the search button | Fuzzy search over pages, actions (run match, theme, sidebar, copy link, sign out) and the demo loops; arrow keys + Enter; focus is trapped and restored |
+| **Toasts** | Every save, post, accept, export, copy and error | Auto-dismiss with a progress bar that pauses on hover, an action slot, de-duplicated, capped at 4 |
+| **Interactive KPI cards** | `/dashboard` | Select a card to change the metric the area chart plots; numbers count up when scrolled into view |
+| **Loops table** | `/dashboard` | Search, zone filter, sort (chips and column headers, with `aria-sort`), minimum-saving slider, Reset, row-click detail modal, **CSV export of the current filter** |
+| **Deep links** | `/dashboard/simulator?run=1&loop=<id>` | Opens the simulator, runs the match and focuses a loop; used by the palette and the dashboard modal |
+| **Modal / dropdown** | Account menu, sign-out confirmation, loop details | Spring enter/exit, Escape, scroll lock, roving focus; the menu is a proper ARIA `menu` |
+| **Navigation** | Sidebar, mobile drawer, bottom tab bar, landing menu | Sliding active pill, collapsible desktop sidebar (persisted), swipe-to-close drawer |
+| **Page transitions** | `app/dashboard/template.tsx` | Enter animation plus a top progress bar during navigation |
+| **Skeletons** | Simulator and account pages | Shown while data loads, so layout never jumps |
+
+The filter, sort and fuzzy-match logic is pure and unit-tested ([`lib/fuzzy.ts`](lib/fuzzy.ts), [`lib/loopTable.ts`](lib/loopTable.ts)). While a modal, palette or drawer is open the page's `backdrop-filter` blurs are suspended (`html[data-layer]`), which keeps overlays smooth on modest GPUs.
+
+## Architecture
+
+```
+Browser ── Next.js on AWS Amplify ──┬─ @aws-amplifygen3/backend-client-js ─► Better Auth ─► PostgREST ─► PostgreSQL 17
+                                    │                                                     (PostGIS · pgvector · RLS)
+                                    ├─ /api/translate ─► Amazon Translate   (offline fallback)
+                                    ├─ /api/handoff   ─► presigned PUT ─► Amazon S3   (access decided by RLS)
+                                    └─ /api/simulate  ─► matching engine (pure TypeScript, unit-tested)
+
+EventBridge Scheduler (02:00 UTC) ─► AWS Lambda `nightly-rematch` ─► same PostgreSQL, as service_role (IAM-signed)
+                                       ├─ rematch_open_requests()   retire departed legs, propose safe loops
+                                       └─ refresh_ledger_rollups()  CO₂ / savings rollups per business and per neighbourhood
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+* **One ACID database** runs the geometry, the vector ranking and the privacy policy. All matching logic lives in SQL (`private.candidate_legs`) and every public function re-checks `auth.uid()`.
+* **`lib/matcher.ts`** is a TypeScript twin of the SQL matcher. It powers the zero-login simulator and is covered by unit tests; the SQL is covered by its own tests (below).
+* Clients can **never forge** a match, a handshake state or a ledger row: those columns have no write grants, and changes go through `security definer` functions (`propose_loop`, `accept_loop`, `record_handoff`).
+* The **nightly Lambda** reuses that same SQL rule set, so an overnight proposal is exactly as safe as one made by hand, and it still needs both businesses to accept before any address unlocks. Its two functions are executable by `service_role` only.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Schema: [`migrations/`](migrations) · details: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Run it locally
 
-## Learn More
+Prerequisites: Node.js 24+, Docker (or Finch), AWS CLI v2 with the `amplifygen3` subcommand.
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm ci
+npm run dev            # the zero-login simulator works with no backend at all
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+With the Amplify local backend (Better Auth + Postgres):
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+aws amplifygen3 local run     # starts the backend and applies migrations
+npm run dev:local             # next dev wired to that backend (see note below)
+npm run smoke:local           # real sign-up/sign-in + RLS checks against the local backend
+```
 
-## Deploy on Vercel
+### Local vs deployed
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Amplify's **local backend image does not include PostGIS**. Migration `…0001_profiles_and_ledger.sql` is extension-free and applies locally; `…0002_geo_cargo_core.sql` needs PostGIS and is applied when you deploy. So locally, `local run` reports `migration_failed` on file 2 and stops before starting the dev server. That is expected: the backend keeps running, and `npm run dev:local` starts the app against it. **Keep it on port 3000** (the default): the local backend only trusts that dev-server origin, so another port fails with a CORS error. Sign-up, Fleet DNA and the zero-login simulator work locally; posting routes/requests and matching need a deployed (`preview`) backend.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Tests
+
+| Command | What it checks |
+|---|---|
+| `npm test` | 89 unit tests: geometry, directional corridors, cargo safety, pricing, matcher, privacy rules, validation, chart math, fuzzy search, table filtering and sorting, the canvas view maths (zoom, pan, pinch, hit-testing, undo/redo), the nightly job's error handling |
+| `npm run test:coverage` | adds coverage (the matching engine is ~97%) |
+| `npm run test:sql` | applies the **real migrations** to a throwaway Postgres 17 with PostGIS + pgvector (Docker) and asserts matching, backtracking rejection, cargo blocking, the full handshake, RLS for rivals/anon, forgery protection, and the nightly functions (service-role only, idempotent, privacy threshold) |
+| `npm run smoke:local` | against `aws amplifygen3 local run`: real Better Auth + owner-only RLS |
+| `npm run lint` · `npm run typecheck` · `npm run build` | static checks and production build |
+
+## Deploy to AWS Amplify (free Basic plan)
+
+```bash
+aws login
+aws amplifygen3 deploy                 # → preview environment (applies migrations, creates the backend)
+aws amplifygen3 deploy --env production
+```
+
+Then connect the extras:
+
+1. **S3 for crate photos.** Create a private bucket in the same account and Region, then
+   `aws amplifygen3 integration connect s3 --name photos --id <bucket> --env production`
+   (sets `BUCKET_NAME` / `BUCKET_REGION`). Browser uploads need CORS on the bucket allowing `PUT` from your app origin: see [`docs/s3-cors.json`](docs/s3-cors.json).
+2. **Amazon Translate.** No first-party integration covers it, so switch the environment to full role mode (the role Amplify creates has `PowerUserAccess`; use a custom role with only `translate:TranslateText` to tighten it):
+   `aws amplifygen3 env edit --env production --role-permissions-mode full`. Without it the app transparently uses the offline phrasebook.
+3. **Keep the backend awake.** On the Basic plan Amplify **pauses a backend after 7 idle days, and a request does not resume it** (`aws amplifygen3 backend resume`). [`keepalive.yml`](.github/workflows/keepalive.yml) hits `/api/health` (which queries the database) every 3 days: set the repository variable `LIVE_URL`.
+
+`amplify.jsonc` enables email + password explicitly. An `auth` block that sets anything replaces the defaults, so omitting `emailAndPassword` would make sign-up fail with `EMAIL_PASSWORD_SIGN_UP_DISABLED`.
+
+### Nightly Lambda
+
+[`functions/nightly-rematch`](functions/nightly-rematch) runs every night at 02:00 UTC (EventBridge Scheduler) and calls the two service-role-only SQL functions. Deploy it **after** the app, because `aws amplifygen3 deploy` is what applies the migration that creates those functions. It needs the [AWS SAM CLI](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html).
+
+```bash
+aws amplifygen3 backend info --env production --output json     # note BackendUrl and BranchArn
+cd functions/nightly-rematch && npm install && cd ..
+sam deploy --template-file template.yaml --stack-name backhaulloop-functions-production \
+  --resolve-s3 --capabilities CAPABILITY_IAM --no-confirm-changeset --no-fail-on-empty-changeset \
+  --parameter-overrides BackendUrl=<BackendUrl> BranchArn=<BranchArn>
+
+# run it once without waiting for the schedule, then read its log
+aws lambda invoke --function-name <FunctionName> --cli-binary-format raw-in-base64-out --payload '{}' out.json && cat out.json
+aws logs tail /aws/lambda/<FunctionName> --since 1h --format short
+```
+
+Repeat with `--env preview` and a `-preview` stack name for the preview environment. The function has no public URL, and its role may only `amplifygen3:Connect` to that one backend branch.
+
+## Cost
+
+| Service | Cost |
+|---|---|
+| AWS Amplify Basic plan (hosting + PostgreSQL + Better Auth + data API) | **$0 / month** within 5 vCPU-hours, 400 GB-hours, 100 BCU-hours, 1 GB database, 100 GB transfer, 1M requests |
+| AWS Lambda + EventBridge Scheduler (nightly job) | one 256 MB run a night is far inside the Lambda free tier; Scheduler's free tier covers 14M invocations/month |
+| Amazon S3 (crate photos) | AWS free tier (5 GB, first 12 months) then cents; **not covered by the Amplify plan** |
+| Amazon Translate | AWS free tier (2M characters/month, first 12 months); **not covered by the Amplify plan** |
+| Amazon CloudWatch Logs | free tier 5 GB; billed separately beyond it |
+| Third-party LLM or map APIs | none |
+
+Amplify Pro is $20/month if traffic outgrows Basic. Check the [Amplify pricing page](https://aws.amazon.com/amplify/pricing/) for current figures.
+
+## Hackathon proof
+
+The Agent Toolkit proof (installing and using the `aws-amplify` skill) lives in [`proof/`](proof): see [`proof/README.md`](proof/README.md). The submission checklist is in [`docs/SUBMISSION.md`](docs/SUBMISSION.md).
+
+## Repository layout
+
+```
+app/            Next.js routes: landing, /dashboard/*, /account, /api/*; styles/ holds the design system
+components/     shell (sidebar, theme), ui primitives, charts, dashboard pages, simulator, account flows
+lib/            matching engine, geometry, cargo safety, pricing, privacy rules, chart math, AWS helpers
+migrations/     SQL migrations applied by Amplify (PostGIS, pgvector, RLS, nightly jobs)
+functions/      AWS Lambda (SAM template + nightly-rematch)
+tests/          Vitest unit tests + SQL behaviour tests
+scripts/        SQL test runner, local-backend helpers
+docs/           architecture, submission kit, article draft, demo script
+proof/          Agent Toolkit evidence
+```
