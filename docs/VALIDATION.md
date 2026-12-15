@@ -277,6 +277,32 @@ Do not claim these checks passed because the happy-path smoke or sequential SQL 
 
 ## Technical readiness checklist
 
+### Optional live GPS tracking
+
+The eighth additive migration and My loops controls implement opt-in, foreground, per-request last-position sharing. Only the matched driver starts/publishes/stops; only mutually accepted parties read. Another sender on the same pooled trip cannot read a location consented for a different delivery. No personal/device GPS was collected in testing: all unit/SQL coordinates and device callbacks are labelled synthetic fixtures.
+
+GPS is device-reported, not verified physical evidence. The coordinate overview uses no external map service and is not road navigation or a traffic ETA. It does not alter capacity, matching, evidence requirements, recipient confirmation or ledger credit.
+
+Local tests cover consent/no automatic GPS start, ten-second throttling, no overlapping writes, device permission/unavailable/timeout errors, malformed positions/timestamps/backend reports, hidden-page and terminal stopping, late Start response cleanup, old-session protection, failed Stop and retry, stale/expired map visibility and read failures hiding cached coordinates. A hermetic Happy DOM environment runs actual React controls with fake GPS/backend/clock; it is a new development-only dependency. These tests are not real browser/device evidence.
+
+SQL assertions cover accepted-driver writes, sender/driver reads, outsider/anonymous rejection, pooled-sender isolation, no direct writes or nonce reads, update bounds/rate limits, one-point overwrite, stop/restart nonce protection, five-minute expiry, existing nightly RPC purge and actual cancellation/handoff terminal deletion. Staleness is a client label; expiry is also enforced by RLS. Request-row locks serialize publishing/stopping/terminal transitions without taking the pilot-wide booking advisory lock.
+
+Retention limits: immediate server deletion on Stop/terminal transitions; otherwise expired positions are unreadable after five minutes but can remain at rest until that request's next Start/Stop or the existing service-role rollup RPC runs. No new scheduler is deployed. Abrupt browser close or lost network cannot guarantee delivery of the revocation RPC; device watches stop on cleanup and expiration limits server reads. A recipient may retain information previously received.
+
+Local verification: 168 unit tests, lint, typecheck and production build passed. All eight migrations and SQL assertions passed, followed by the six existing booking races with observed lock contention; those races are not concurrent GPS-write tests. The runner removed its disposable container. Configured coverage now also includes the new tracking component: 92.99% statements, 92.16% branches, 86.79% functions and 94.97% lines overall. The tracking component reached 88.79% statements, 85.55% branches, 87.50% functions and 97.64% lines; the tracking helper reached 96.26%, 90.52%, 96.29% and 100% respectively. Other UI and SQL remain outside the unit coverage metric.
+
+Approved preview verification, deployment `1bel6fwcdm`:
+
+- The user explicitly approved the current source/eighth migration and labelled synthetic accounts, deliveries and GPS tests. One migration applied, seven skipped; backend READY and site/backend HTTP 200. `/api/health` returned `ok: true`, `backend: "up"`. The existing cooperative-invite no-API-grant warning remains intentional.
+- Four synthetic accounts and an isolated private cooperative exercised three mutually accepted requests. GPS start before acceptance, sender writes, anonymous reads, outsider RPC access and direct location writes were rejected. Accepted sender reads included reported accuracy, server receipt/expiry timestamps and only that request's map endpoints. Another accepted sender on the same trip could not read the first request's point.
+- Invalid latitude, stale device timestamps and rapid updates were rejected. A subsequent valid update overwrote the one stored point. Explicit Stop removed it; delayed old-session writes failed. Old-tab cleanup returned an explicit superseded result and could not revoke a replacement session; old nonces could not publish into it.
+- Concurrent SDK publish-versus-Stop and publish-versus-cancellation calls ended with no readable GPS. Each publication was required either to succeed before revocation or return the specific inactive-session/accepted-driver rejection. These are concurrent cloud requests, not instrumented lock-contention or load tests.
+- Actual legacy `record_handoff` pickup/delivery transitions removed GPS and blocked restart. These fixtures deliberately used legacy false strict flags and labelled placeholder photo keys: no real object upload, image verification, shipment or recipient confirmation is claimed by this GPS test. Earlier strict-workflow evidence remains separate.
+- Synthetic credentials stayed in memory and all SDK accounts were signed out. Labelled profiles, private network, trips, requests and synthetic legacy ledger records remain in preview.
+- The signed-out My loops page loaded in the integrated browser after a navigation load timeout; waiting for the actual sign-in heading established recovery. The page was hidden. No browser/device geolocation permission was requested, visibility was not bypassed and no end-to-end browser GPS flow is claimed.
+
+Real-device GPS accuracy/permission behaviour, locked/background-phone tracking, cloud five-minute wall-clock expiry, scheduled nightly purge and cloud load remain unverified. Local SQL tests cover expiry/purge semantics, not whether the nightly Lambda is deployed. Production and existing IAM/resources are untouched; existing AWS usage can incur charges.
+
 ### Pooled delivery reliability upgrade
 
 The seventh additive migration extends the fixed-route model to all reserved stops, including off-route travel, handling and pickup waiting. Admission protects existing pickup/deadline bounds; there is a 20-delivery limit and no new booking after first pickup. It does not optimise real roads, predict traffic or validate actual loading duration. The manifest is driver-only and excludes exact coordinates and handling notes.

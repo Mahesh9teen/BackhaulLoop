@@ -553,5 +553,88 @@ select t.assert(t.raises($$select public.propose_loop('10000000-0000-0000-0000-0
 reset role;
 rollback;
 
+-- 11. Opt-in, last-position-only live tracking (synthetic coordinates only) --------------------
+begin;
+insert into public.return_legs(id,owner_id,route,max_detour_meters,capacity_kg,cargo_profile,depart_at)
+values ('20000000-0000-0000-0000-000000000001','driver',
+  'SRID=4326;LINESTRING(-122.690 45.505,-122.610 45.512)',800,70,'[0.3,0.6,0.6,0.6,0.3,0.2,0.5,0.4]',now()+interval '1 day');
+insert into public.delivery_requests(id,owner_id,pickup,dropoff,payload_kg,handling_note,cargo_profile,
+  matched_leg_id,handshake_status,sender_accepted,driver_accepted,courier_quote_usd,loop_price_usd,marginal_cost_usd,added_km,delivery_km)
+select ('20000000-0000-0000-0000-'||lpad(n::text,12,'0'))::uuid, case when n=4 then 'rival' else 'sender' end,
+  'SRID=4326;POINT(-122.680 45.5055)','SRID=4326;POINT(-122.620 45.5112)',10,'SYNTHETIC GPS fixture',
+  '[0,0.6,0.6,0.4,0.1,0.8,0.6,0.8]','20000000-0000-0000-0000-000000000001','accepted_by_both',true,true,20,10,5,1,5
+from generate_series(2,4) n;
+select t.as_user('sender');
+select t.assert(t.raises($$select public.start_delivery_tracking('20000000-0000-0000-0000-000000000002')$$,'accepted_driver_required'), 'sender cannot publish driver GPS');
+select t.assert(public.delivery_tracking_for_request('20000000-0000-0000-0000-000000000002')->'position'='null', 'no GPS before explicit driver consent');
+select t.as_user('driver');
+select public.start_delivery_tracking('20000000-0000-0000-0000-000000000002') as tracking_session \gset
+select public.publish_delivery_location('20000000-0000-0000-0000-000000000002',:'tracking_session',45.506,-122.67,12,clock_timestamp());
+select t.assert((select count(*) from public.delivery_locations)=1, 'only the last position is stored');
+select t.assert(t.raises($$insert into public.delivery_locations(request_id,latitude,longitude,accuracy_m,observed_at,recorded_at,expires_at)
+values ('20000000-0000-0000-0000-000000000003',0,0,1,now(),now(),now()+interval '1 hour')$$,'permission denied'), 'clients cannot bypass GPS consent/validation with direct writes');
+select t.assert(t.raises($$select public.publish_delivery_location('20000000-0000-0000-0000-000000000002',(select session_id from private.tracking_sessions limit 1),0,0,1,now())$$,'permission denied'), 'session nonces are never client-readable');
+select t.assert(t.raises(format($$select public.publish_delivery_location('20000000-0000-0000-0000-000000000002',%L,91,0,1,now())$$,:'tracking_session'),'invalid_tracking_position'), 'out-of-range latitude fails explicitly');
+select t.assert(t.raises(format($$select public.publish_delivery_location('20000000-0000-0000-0000-000000000002',%L,0,0,'NaN',now())$$,:'tracking_session'),'invalid_tracking_position'), 'non-finite accuracy fails explicitly');
+select t.assert(t.raises(format($$select public.publish_delivery_location('20000000-0000-0000-0000-000000000002',%L,0,0,1,now()-interval '61 seconds')$$,:'tracking_session'),'invalid_tracking_time'), 'cached GPS cannot be relabelled fresh');
+select t.assert(t.raises(format($$select public.publish_delivery_location('20000000-0000-0000-0000-000000000002',%L,0,0,1,now())$$,:'tracking_session'),'tracking_rate_limited'), 'server enforces five-second minimum updates');
+reset role;
+update public.delivery_locations set recorded_at=clock_timestamp()-interval '5 seconds' where request_id='20000000-0000-0000-0000-000000000002';
+select t.as_user('driver');
+select public.publish_delivery_location('20000000-0000-0000-0000-000000000002',:'tracking_session',45.507,-122.66,10,clock_timestamp());
+select t.assert((select count(*) from public.delivery_locations)=1, 'a subsequent update overwrites the point rather than accumulating history');
+select t.as_user('sender');
+select t.assert((public.delivery_tracking_for_request('20000000-0000-0000-0000-000000000002')->'position'->>'latitude')::float=45.507, 'accepted sender sees driver latest position');
+select t.assert(t.raises($$select public.stop_delivery_tracking('20000000-0000-0000-0000-000000000002')$$,'accepted_driver_required'), 'sender cannot stop driver sharing');
+select t.as_user('rival');
+select t.assert((select count(*) from public.delivery_locations)=0, 'outsider cannot read GPS');
+select t.assert(public.delivery_tracking_for_request('20000000-0000-0000-0000-000000000004')->'position'='null', 'another sender on the same pooled trip cannot see GPS consented only for the first delivery');
+select t.assert(t.raises($$select public.delivery_tracking_for_request('20000000-0000-0000-0000-000000000002')$$,'unlocked_party_required'), 'GPS RPC does not bypass request RLS');
+select t.as_user(null);
+select t.assert(t.raises($$select * from public.delivery_locations$$,'permission denied'), 'anonymous GPS reads blocked');
+select t.assert(t.raises($$select public.start_delivery_tracking('20000000-0000-0000-0000-000000000002')$$,'permission denied'), 'anonymous sharing blocked');
+select t.as_user('driver');
+select t.assert(public.stop_delivery_tracking('20000000-0000-0000-0000-000000000002',:'tracking_session'), 'explicit stop revokes consent');
+select t.assert((select count(*) from public.delivery_locations)=0, 'stop deletes GPS, not just its visibility');
+select t.assert(t.raises(format($$select public.publish_delivery_location('20000000-0000-0000-0000-000000000002',%L,0,0,1,now())$$,:'tracking_session'),'tracking_session_inactive'), 'late GPS writes cannot resurrect stopped sharing');
+select public.start_delivery_tracking('20000000-0000-0000-0000-000000000002') as tracking_replacement \gset
+select t.assert(not public.stop_delivery_tracking('20000000-0000-0000-0000-000000000002',:'tracking_session'), 'old-tab cleanup cannot revoke a newer session');
+select t.assert(t.raises(format($$select public.publish_delivery_location('20000000-0000-0000-0000-000000000002',%L,0,0,1,now())$$,:'tracking_session'),'tracking_session_inactive'), 'old nonce cannot publish into a new sharing session');
+select public.publish_delivery_location('20000000-0000-0000-0000-000000000002',:'tracking_replacement',90,180,10000,clock_timestamp());
+reset role;
+update public.delivery_locations set observed_at=clock_timestamp()-interval '61 seconds' where request_id='20000000-0000-0000-0000-000000000002';
+select t.as_user('sender');
+select t.assert(public.delivery_tracking_for_request('20000000-0000-0000-0000-000000000002')->'position'<>'null', 'stale but unexpired fix remains labelled/displayable');
+reset role;
+update public.delivery_locations set expires_at=clock_timestamp()-interval '1 second' where request_id='20000000-0000-0000-0000-000000000002';
+update private.tracking_sessions set expires_at=clock_timestamp()-interval '1 second' where request_id='20000000-0000-0000-0000-000000000002';
+select t.as_user('sender');
+select t.assert((select count(*) from public.delivery_locations)=0, 'expiry is enforced by RLS');
+select t.assert(public.delivery_tracking_for_request('20000000-0000-0000-0000-000000000002')->'position'='null', 'expired positions are absent from the map RPC');
+select t.as_user('driver');
+select t.assert(t.raises(format($$select public.publish_delivery_location('20000000-0000-0000-0000-000000000002',%L,0,0,1,now())$$,:'tracking_replacement'),'tracking_session_inactive'), 'expired consent needs a new explicit Start');
+reset role;
+set role service_role;
+select public.refresh_ledger_rollups();
+reset role;
+select t.assert((select count(*) from public.delivery_locations)=0, 'existing nightly rollup path purges expired GPS at rest');
+select t.as_user('driver');
+select public.start_delivery_tracking('20000000-0000-0000-0000-000000000003') as cancel_session \gset
+select public.publish_delivery_location('20000000-0000-0000-0000-000000000003',:'cancel_session',45.506,-122.67,12,clock_timestamp());
+select t.as_user('sender');
+select public.cancel_loop('20000000-0000-0000-0000-000000000003','SYNTHETIC GPS cancellation');
+reset role;
+select t.assert(not exists(select 1 from private.tracking_sessions where request_id='20000000-0000-0000-0000-000000000003'), 'cancellation deletes consent and cascades GPS cleanup');
+select t.as_user('driver');
+select public.start_delivery_tracking('20000000-0000-0000-0000-000000000004') as delivered_session \gset
+select public.publish_delivery_location('20000000-0000-0000-0000-000000000004',:'delivered_session',45.506,-122.67,12,clock_timestamp());
+select public.record_handoff('20000000-0000-0000-0000-000000000004','pickup','handoffs/20000000-0000-0000-0000-000000000004/pickup-synthetic.png');
+select public.record_handoff('20000000-0000-0000-0000-000000000004','delivery','handoffs/20000000-0000-0000-0000-000000000004/delivery-synthetic.png');
+select t.assert((public.delivery_tracking_for_request('20000000-0000-0000-0000-000000000004')->>'active')::boolean=false, 'terminal status tells the browser to clear its watch');
+select t.assert(t.raises($$select public.start_delivery_tracking('20000000-0000-0000-0000-000000000004')$$,'accepted_driver_required'), 'completed deliveries cannot restart GPS');
+reset role;
+select t.assert((select count(*) from public.delivery_locations)=0, 'delivery deletes GPS immediately without relying on browser cleanup');
+rollback;
+
 drop schema t cascade;
 select 'ALL SQL TESTS PASSED' as result;

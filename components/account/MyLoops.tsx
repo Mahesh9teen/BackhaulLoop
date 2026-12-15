@@ -9,6 +9,7 @@ import { useToast } from "@/components/ui/Toast";
 import { errMessage } from "./errors";
 import { CancelLoopButton } from "./CancelLoopButton";
 import { HandoffChecks } from "./HandoffChecks";
+import { DeliveryTracking } from "./DeliveryTracking";
 import { assertPhotoMetadata } from "@/lib/handoffEvidence";
 
 interface RequestRow {
@@ -252,6 +253,7 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
     );
     if (r.handshake_status !== "accepted_by_both") return pending;
     return <div className="stack">
+      <DeliveryTracking id={r.id} driver={r.owner_id !== userId} />
       <HandoffChecks id={r.id} driver={r.owner_id !== userId} loadingRequired={r.require_loading_check} loadingChecked={r.loading_checked}
         codeRequired={r.require_recipient_code} evidenceSaved={!!r.handoff_dropoff_key} onChanged={load} />
       {pending || (!r.handoff_dropoff_key && <PhotoPicker r={r} stage={r.handoff_pickup_key ? "delivery" : "pickup"}
