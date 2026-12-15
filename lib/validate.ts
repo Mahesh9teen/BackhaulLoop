@@ -20,12 +20,19 @@ export function parseHandoffBody(
   body: unknown,
   allowedTypes: readonly string[],
 ): Parsed<{ requestId: string; stage: "pickup" | "delivery"; contentType: string }> {
+  const parsed = parseHandoffReference(body);
+  if (!parsed.ok) return parsed;
+  const { contentType } = body as Record<string, unknown>;
+  if (typeof contentType !== "string" || !allowedTypes.includes(contentType)) return fail("Unsupported image type");
+  return { ok: true, value: { ...parsed.value, contentType } };
+}
+
+export function parseHandoffReference(body: unknown): Parsed<{ requestId: string; stage: "pickup" | "delivery" }> {
   if (!body || typeof body !== "object") return fail("Body must be a JSON object");
-  const { requestId, stage, contentType } = body as Record<string, unknown>;
+  const { requestId, stage } = body as Record<string, unknown>;
   if (typeof requestId !== "string" || !UUID.test(requestId)) return fail("`requestId` must be a UUID");
   if (stage !== "pickup" && stage !== "delivery") return fail("`stage` must be pickup or delivery");
-  if (typeof contentType !== "string" || !allowedTypes.includes(contentType)) return fail("Unsupported image type");
-  return { ok: true, value: { requestId, stage, contentType } };
+  return { ok: true, value: { requestId, stage } };
 }
 
 export function bearerToken(header: string | null): string | null {

@@ -54,6 +54,7 @@ export function SavedRoutes({ onPosted }: { onPosted: () => void }) {
     <h2 className="card-title">Saved route templates</h2>
     <p className="small muted">Save one of your posted routes, then reuse its geometry, capacity, detour and cargo settings with a fresh departure. These are snapshots: save a new template if your vehicle or requirements change. Latest 100 templates/trips.</p>
     <p className="small muted">New templates also preserve estimated speed and the public/private matching network. Reposting a private template requires current membership; it never falls back to public.</p>
+    <p className="small muted">New snapshots also preserve volume capacity and configured compartments. Set up bays before saving; older templates remain unconfigured.</p>
     {error && <div className="alert" role="alert">{error} <button className="btn small" type="button" onClick={() => setVersion((v) => v + 1)}>Reload templates</button></div>}
     <form className="stack" onSubmit={(e) => void submit(e, "save")}>
       <div className="field"><label htmlFor="template-leg">Source return trip</label><select id="template-leg" name="leg" defaultValue="" required><option value="" disabled>Choose your posted trip</option>{legs.map((leg) => <option key={leg.id} value={leg.id}>{leg.id.slice(0, 8)} · {new Date(leg.created_at).toLocaleString()} · {leg.status}</option>)}</select></div>

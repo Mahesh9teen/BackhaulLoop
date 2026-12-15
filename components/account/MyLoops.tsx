@@ -8,6 +8,8 @@ import { CardHeader, EmptyState, IconChip, Skeleton } from "@/components/ui/prim
 import { useToast } from "@/components/ui/Toast";
 import { errMessage } from "./errors";
 import { CancelLoopButton } from "./CancelLoopButton";
+import { HandoffChecks } from "./HandoffChecks";
+import { assertPhotoMetadata } from "@/lib/handoffEvidence";
 
 interface RequestRow {
   id: string;
@@ -23,6 +25,11 @@ interface RequestRow {
   driver_accepted: boolean;
   loop_price_usd: number | null;
   handoff_pickup_key: string | null;
+  handoff_dropoff_key: string | null;
+  require_verified_photos: boolean;
+  require_loading_check: boolean;
+  require_recipient_code: boolean;
+  loading_checked: boolean;
   estimated_pickup_at: string | null;
   estimated_delivery_at: string | null;
 }
@@ -46,6 +53,9 @@ const MATCH_REASONS: Record<string, string> = {
   capacity: "Insufficient spare capacity", vehicle_cargo: "Vehicle lacks required cargo capabilities",
   pooled_cargo: "Cargo conflicts with an existing load", economics: "No positive modelled price split",
   pickup_window: "Estimated pickup misses its window", delivery_deadline: "Estimated delivery misses its deadline",
+  pooled_schedule: "Would break another reserved delivery's timing", volume_unknown: "Known cargo volume required",
+  volume_capacity: "Insufficient van volume", compartment: "No suitable bay with enough kg/m³ capacity",
+  route_started: "Trip already started", stop_limit: "Trip reached its 20-delivery planning limit",
 };
 interface Incoming {
   request_id: string;
@@ -86,15 +96,18 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
 
   const load = useCallback(async () => {
     try {
-      const [r, i, b] = await Promise.all([
-        backend().from("delivery_requests").select("id,zone_from,zone_to,payload_kg,handling_note,handshake_status,matched_leg_id,owner_id,sender_accepted,driver_accepted,loop_price_usd,handoff_pickup_key,cancellation_reason,estimated_pickup_at,estimated_delivery_at").order("created_at", { ascending: false }),
+      const [r, i, b, checks] = await Promise.all([
+        backend().from("delivery_requests").select("id,zone_from,zone_to,payload_kg,handling_note,handshake_status,matched_leg_id,owner_id,sender_accepted,driver_accepted,loop_price_usd,handoff_pickup_key,handoff_dropoff_key,require_verified_photos,require_loading_check,require_recipient_code,cancellation_reason,estimated_pickup_at,estimated_delivery_at").order("created_at", { ascending: false }),
         backend().rpc("my_incoming_proposals"),
         backend().rpc("request_board"),
+        backend().from("loading_checks").select("request_id"),
       ]);
       if (r.error) throw r.error;
       if (i.error) throw i.error;
       if (b.error) throw b.error;
-      setRows((r.data ?? []) as RequestRow[]);
+      if (checks.error) throw checks.error;
+      const checked = new Set((checks.data ?? []).map((item: { request_id: string }) => item.request_id));
+      setRows(((r.data ?? []) as RequestRow[]).map((item) => ({ ...item, loading_checked: checked.has(item.id) })));
       setIncoming((i.data ?? []) as Incoming[]);
       setBoard((b.data ?? []) as BoardRow[]);
       setError(null);
@@ -171,14 +184,22 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
   }
 
   async function saveHandoff(id: string, stage: "pickup" | "delivery", key: string) {
-    const { error: err } = await backend().rpc("record_handoff", { p_request_id: id, p_stage: stage, p_photo_key: key });
-    if (err) throw err;
+    const session = await backend().auth.getSession();
+    const token = session.data?.session?.access_token;
+    if (!token) throw new Error("Your session expired. Sign in again.");
+    const response = await fetch("/api/handoff", { method: "PUT",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify({ requestId: id, stage, key }) });
+    const result = await response.json() as { status?: string; error?: string };
+    if (!response.ok || !result.status) throw new Error(result.error ?? "No handoff confirmation returned.");
     setPendingHandoffs((current) => {
       const next = { ...current };
       delete next[id];
       return next;
     });
-    toast({ tone: "success", title: stage === "delivery" ? "Delivered" : "Pickup photo stored", description: stage === "delivery" ? "Both ledgers were credited exactly once." : "Saved to Amazon S3." });
+    const delivered = result.status === "delivered";
+    toast({ tone: "success", title: delivered ? "Delivered" : stage === "delivery" ? "Delivery evidence saved" : "Pickup photo verified",
+      description: delivered ? "Both ledgers were credited exactly once." : stage === "delivery" ? "Awaiting recipient code. No ledger credit yet." : "Uploaded object metadata verified in Amazon S3." });
     await load();
   }
 
@@ -199,6 +220,7 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
     setBusy(`photo-${r.id}`);
     setError(null);
     try {
+      assertPhotoMetadata({ ContentLength: file.size, ContentType: file.type, ETag: "pre-upload" });
       const session = await backend().auth.getSession();
       const token = session.data?.session?.access_token;
       if (!token) throw new Error("Your session expired. Sign in again.");
@@ -222,13 +244,19 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
   }
 
   function handoffControls(r: RequestRow) {
-    if (pendingHandoffs[r.id]) return (
+    const pending = pendingHandoffs[r.id] && (
       <div className="callout small">
         Photo uploaded; database confirmation may not have reached this tab. Retry with the same photo key without another upload. Keep this tab open until confirmed.
         <div className="btn-row"><button type="button" className="btn small primary" disabled={!!busy} onClick={() => retryHandoff(r.id)}>Retry handoff confirmation</button></div>
       </div>
     );
-    return r.handshake_status === "accepted_by_both" && <PhotoPicker r={r} stage={r.handoff_pickup_key ? "delivery" : "pickup"} busy={!!busy} onPick={uploadPhoto} />;
+    if (r.handshake_status !== "accepted_by_both") return pending;
+    return <div className="stack">
+      <HandoffChecks id={r.id} driver={r.owner_id !== userId} loadingRequired={r.require_loading_check} loadingChecked={r.loading_checked}
+        codeRequired={r.require_recipient_code} evidenceSaved={!!r.handoff_dropoff_key} onChanged={load} />
+      {pending || (!r.handoff_dropoff_key && <PhotoPicker r={r} stage={r.handoff_pickup_key ? "delivery" : "pickup"}
+        busy={!!busy || (!r.handoff_pickup_key && r.require_loading_check && !r.loading_checked)} onPick={uploadPhoto} />)}
+    </div>;
   }
 
   const mineAll = useMemo(() => rows.filter((r) => r.owner_id === userId), [rows, userId]);

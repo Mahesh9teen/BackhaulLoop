@@ -277,6 +277,40 @@ Do not claim these checks passed because the happy-path smoke or sequential SQL 
 
 ## Technical readiness checklist
 
+### Pooled delivery reliability upgrade
+
+The seventh additive migration extends the fixed-route model to all reserved stops, including off-route travel, handling and pickup waiting. Admission protects existing pickup/deadline bounds; there is a 20-delivery limit and no new booking after first pickup. It does not optimise real roads, predict traffic or validate actual loading duration. The manifest is driver-only and excludes exact coordinates and handling notes.
+
+Declared separate bays add kg/m³ capacity, cargo-pair compatibility within each bay and chilled capability requirements. Volume must be known for volume-limited trips/bays. Route templates snapshot these declarations. Delivery plans are private snapshots requiring fresh future bounds and explicit posting; retries reuse a key only for identical arguments. Neither template feature is an unattended scheduler.
+
+Strict flags default false for existing database rows; the new posting UI selects them by default. The driver declares suitability, secured cargo and separation/temperature checks. The server checks an uploaded object's size, MIME and ETag before IAM-only attestation; caller-authorised recording cannot bypass strict gates. Metadata is not image authenticity or immutable storage. Recipient codes are privately hashed bearer credentials, not identity verification. Five wrong attempts persist; sender replacement is required after lockout. Delivery evidence remains incomplete without a correct required code, and ledger credits are idempotent.
+
+Focused tests cover metadata/ownership boundaries, API failure paths, future plan windows, pooled commitment protection, compartment assignment and volume, template retries/privacy, driver loading gates, private server attestations and persisted recipient-code attempts. SQL uses synthetic metadata attestations, not S3 objects. The unit coverage scope now includes the handoff API and mocked S3 helper, still not UI/SQL or the whole repository.
+
+This upgrade was deployed to preview after explicit approval for the seventh migration/current source and labelled synthetic accounts/records/photos. No IAM permission or resource was changed. Production, real recipients and real shipments remain untouched.
+
+Local verification:
+
+- 145 unit tests, lint, typecheck and production build passed. Configured coverage: 93.06% statements, 94.02% branches, 85.09% functions, 93.76% lines. The changed handoff API, delivery-plan helper, evidence validator, S3 helper and shared API validator reached 100% in each metric. UI/SQL remain outside this coverage measure.
+- Seven migrations and SQL assertions passed. Fixtures protect existing pooled deadlines, forbid unsafe departure changes, check kg/m³ and separate-bay cargo conflicts, enforce the exact 20-delivery limit, preserve private plan snapshots/retry keys and block revoked reposts. Strict/code-required evidence gates, checklist completion, private attestations/fingerprints, persisted five-attempt lockout/replacement and exactly-once ledger credit passed.
+- Six separate-session races observed actual lock contention and passed: last kg capacity, same request, cancellation/reuse, compartment volume, booking versus departure change, and interactive/nightly booking. The runner removed its disposable container. These are local concurrency checks, not cloud load evidence.
+- Hermetic rendering tests cover sender/driver controls, loading requirements, awaiting-code messaging and unchanged legacy controls.
+- Read-only AWS checks found valid credentials and an existing preview session policy allowing `s3:GetObject` on the photo bucket and `amplifygen3:Connect`. No policy/resource was changed.
+
+Approved preview verification, deployment `3eni2u55s1`:
+
+- One migration applied, six skipped, backend READY and site/backend HTTP 200. The `cooperative_invites` no-API-grant warning remains intentional; do not grant clients invitation-hash access.
+- The synthetic SDK workflow rechecked research/history/profile isolation, private networks, invitation replay prevention, matching, expiry, acceptance privacy, cancellation, exception resolution and private pilot records.
+- Added pooled stops would break the existing deadline and were rejected by diagnostics/booking. Driver-only manifest returned both reserved stops and a bay assignment; outsider access failed.
+- Real private PNG uploads were followed by `PUT /api/handoff`: server `HeadObject` and IAM-only attestation succeeded. Missing objects returned 404; outsiders and pending deliveries could not presign. Verified pickup still failed explicitly without the driver's checklist, then succeeded with the same uploaded object after loading declarations. Client attestation forgery failed.
+- Delivery evidence remained `accepted_by_both` with zero ledger credits. Five consecutive wrong codes returned decreasing attempts and locked even the correct old code. Sender replacement completed delivery; repeat confirmation retained exactly one positive ledger row per participant.
+- Strict delivery plans preserved private network, volume and workflow flags. Identical posting-key retries returned the same request; changed values were rejected. Driver template reads were isolated. Cargo with an odour conflict was assigned to two different physical-bay declarations; too-large or unknown volume was rejected.
+- Browser-created synthetic profile/network, private volume-limited route, two ambient bays, manifest display and bay-preserving route-template reuse succeeded. New delivery flags were selected; keyboard pin posting and private strict delivery-plan save/reuse succeeded. A past pickup opening produced an explicit inline error. A normal successful plan submission added exactly one request, and records persisted after reload.
+- Browser fault-injection attempts did not establish explicit lost-response/retry recovery; their interceptor/timing assertions failed. Normal posting was subsequently verified without interception. Do not count these attempts as a browser recovery pass. Same-key recovery is verified separately through SDK/SQL.
+- 390px delivery/route/manifest layouts had no horizontal overflow; dark theme persisted across reload. Driver loading/code forms and populated reserved manifests were verified through SDK/SQL and rendering tests, not end-to-end browser interactions. The synthetic browser account was signed out.
+
+Labelled synthetic accounts, trips, delivery plans/requests and photos remain in preview. These tests are not real deliveries, identity/safety certification, customer findings, payments or cloud load testing. Existing AWS usage can incur charges.
+
 ### Explainable matching and private pilot upgrade
 
 The new additive migration `20261215134033_explainable_scheduling_cooperatives_and_pilot_comparisons.sql` shares one evaluator across diagnostics, interactive/nightly reservations and pending acceptance. It checks departure, directional detours, capacity, cargo conflicts, optional pickup bounds and delivery deadlines. Estimates use the drawn route length, configured average speed, early-arrival waiting and handling at both stops. Other pooled stops/waits, traffic and real loading constraints remain outside this model.

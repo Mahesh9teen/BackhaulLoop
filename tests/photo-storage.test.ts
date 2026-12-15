@@ -1,0 +1,58 @@
+import { beforeEach, expect, it, vi } from "vitest";
+import { handoffKey, presignUpload, s3Configured, verifyAndAttestPhoto } from "@/lib/s3";
+const mocks = vi.hoisted(() => ({ head: vi.fn(), rpc: vi.fn(), client: vi.fn(), sign: vi.fn(), credentials: vi.fn() }));
+vi.mock("@aws-sdk/client-s3", () => ({
+  S3Client: class { send = mocks.head; config = { credentials: mocks.credentials }; },
+  HeadObjectCommand: class { constructor(public input: unknown) {} },
+  PutObjectCommand: class { constructor(public input: unknown) {} },
+}));
+vi.mock("@aws-sdk/s3-request-presigner", () => ({ getSignedUrl: mocks.sign }));
+vi.mock("@aws-amplifygen3/backend-client-js", () => ({ createClient: mocks.client }));
+const photo = { requestId: "10000000-0000-0000-0000-000000000004", stage: "pickup" as const, key: "handoffs/synthetic/pickup-a.png" };
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.stubEnv("BUCKET_NAME", "synthetic-private-photos");
+  vi.stubEnv("BUCKET_REGION", "us-east-1");
+  vi.stubEnv("AMPLIFY_BACKEND_URL", "https://synthetic.invalid");
+  mocks.head.mockResolvedValue({ ContentLength: 1024, ContentType: "image/png", ETag: "synthetic-etag" });
+  mocks.client.mockReturnValue({ rpc: mocks.rpc });
+  mocks.rpc.mockResolvedValue({ error: null });
+});
+it("attests the actual stored metadata with a server IAM provider, not caller-supplied metadata", async () => {
+  await verifyAndAttestPhoto(photo, "driver");
+  expect(mocks.head.mock.calls[0][0].input).toEqual({ Bucket: "synthetic-private-photos", Key: photo.key });
+  expect(mocks.client).toHaveBeenCalledWith("https://synthetic.invalid", { awsCredentialsProvider: expect.any(Function) });
+  await mocks.client.mock.calls[0][1].awsCredentialsProvider();
+  expect(mocks.credentials).toHaveBeenCalled();
+  expect(mocks.rpc).toHaveBeenCalledWith("attest_handoff", {
+    p_request_id: photo.requestId, p_stage: "pickup", p_key: photo.key, p_actor_id: "driver",
+    p_size_bytes: 1024, p_content_type: "image/png", p_etag: "synthetic-etag",
+  });
+});
+it.each([
+  { ContentLength: 0, ContentType: "image/png", ETag: "etag" },
+  { ContentLength: 10485761, ContentType: "image/png", ETag: "etag" },
+  { ContentLength: 10, ContentType: "text/html", ETag: "etag" },
+  { ContentLength: 10, ContentType: "image/png" },
+])("never attests invalid stored image metadata %#", async (metadata) => {
+  mocks.head.mockResolvedValue(metadata);
+  await expect(verifyAndAttestPhoto(photo, "driver")).rejects.toThrow("Stored photo");
+  expect(mocks.rpc).not.toHaveBeenCalled();
+});
+it("surfaces missing objects and IAM/backend failures without recording success", async () => {
+  mocks.head.mockRejectedValueOnce(new Error("missing object"));
+  await expect(verifyAndAttestPhoto(photo, "driver")).rejects.toThrow("missing object");
+  expect(mocks.rpc).not.toHaveBeenCalled();
+  mocks.rpc.mockResolvedValue({ error: { code: "42501" } });
+  await expect(verifyAndAttestPhoto(photo, "driver")).rejects.toThrow("Photo attestation failed (42501)");
+});
+it("presigns the exact bucket/key/type for five minutes and generates request-specific keys", async () => {
+  mocks.sign.mockResolvedValue("synthetic-url");
+  expect(await presignUpload(photo.key, "image/png")).toBe("synthetic-url");
+  expect(mocks.sign.mock.calls[0][1].input).toEqual({ Bucket: "synthetic-private-photos", Key: photo.key, ContentType: "image/png" });
+  expect(mocks.sign.mock.calls[0][2]).toEqual({ expiresIn: 300 });
+  expect(handoffKey(photo.requestId, "pickup", "image/png")).toMatch(new RegExp(`^handoffs/${photo.requestId}/pickup-[0-9a-f]{12}\\.png$`));
+  expect(s3Configured()).toBe(true);
+  vi.stubEnv("BUCKET_NAME", "");
+  expect(s3Configured()).toBe(false);
+});

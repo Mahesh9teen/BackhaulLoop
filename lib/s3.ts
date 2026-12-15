@@ -1,8 +1,11 @@
-import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { createClient } from "@aws-amplifygen3/backend-client-js";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { randomBytes } from "node:crypto";
 
-export const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+import { assertPhotoMetadata, IMAGE_TYPES, type parseEvidenceBody } from "./handoffEvidence";
+
+export const ALLOWED_IMAGE_TYPES = IMAGE_TYPES;
 const EXT: Record<(typeof ALLOWED_IMAGE_TYPES)[number], string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
@@ -22,4 +25,16 @@ export async function presignUpload(key: string, contentType: string): Promise<s
     new PutObjectCommand({ Bucket: process.env.BUCKET_NAME, Key: key, ContentType: contentType }),
     { expiresIn: 300 },
   );
+}
+
+export async function verifyAndAttestPhoto(photo: ReturnType<typeof parseEvidenceBody>, actorId: string) {
+  const s3 = new S3Client({ region: process.env.BUCKET_REGION });
+  const metadata = await s3.send(new HeadObjectCommand({ Bucket: process.env.BUCKET_NAME, Key: photo.key }));
+  assertPhotoMetadata(metadata);
+  const service = createClient(process.env.AMPLIFY_BACKEND_URL!, { awsCredentialsProvider: () => s3.config.credentials() });
+  const result = await service.rpc("attest_handoff", {
+    p_request_id: photo.requestId, p_stage: photo.stage, p_key: photo.key, p_actor_id: actorId,
+    p_size_bytes: metadata.ContentLength, p_content_type: metadata.ContentType, p_etag: metadata.ETag,
+  });
+  if (result.error) throw new Error(`Photo attestation failed (${result.error.code})`);
 }

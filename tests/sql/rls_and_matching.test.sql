@@ -366,11 +366,16 @@ select t.as_user('sender');
 select public.propose_loop('00000000-0000-0000-0000-0000000000f1','00000000-0000-0000-0000-0000000000a2');
 select t.assert((select estimated_pickup_at is not null and estimated_delivery_at is not null from public.delivery_requests where id='00000000-0000-0000-0000-0000000000f1'), 'booking persists timing estimates');
 reset role;
+-- Admin-only fixture bypass: acceptance must still catch invalid legacy/imported schedules.
+alter table public.return_legs disable trigger validate_pooled_departure;
 update public.return_legs set depart_at=depart_at+interval '1 hour' where id='00000000-0000-0000-0000-0000000000a2';
+alter table public.return_legs enable trigger validate_pooled_departure;
 select t.as_user('driver');
 select t.assert(t.raises($$select public.accept_loop('00000000-0000-0000-0000-0000000000f1')$$,'leg_not_compatible'), 'changed departure cannot bypass timing at acceptance');
 reset role;
+alter table public.return_legs disable trigger validate_pooled_departure;
 update public.return_legs set depart_at=depart_at-interval '1 hour' where id='00000000-0000-0000-0000-0000000000a2';
+alter table public.return_legs enable trigger validate_pooled_departure;
 select t.as_user('driver');
 select public.save_route_template('00000000-0000-0000-0000-0000000000a2','SYNTHETIC private');
 select t.assert((select cooperative_id from public.route_templates where name='SYNTHETIC private')=:'coop_id'::uuid, 'templates preserve their private network');
@@ -405,6 +410,146 @@ select t.as_user('driver');
 select t.assert(t.raises($$select public.record_pilot_observation('00000000-0000-0000-0000-0000000000b1','local_courier','quote',30,20,false,'PILOT-03')$$,'delivered_request_required'), 'the matched driver cannot forge sender comparisons');
 select t.as_user('rival');
 select t.assert((select count(*) from public.pilot_observations)=0, 'pilot comparisons remain owner-private');
+reset role;
+rollback;
+
+-- 10. Whole-route commitments, compartments, delivery plans and verified recipient-code handoffs.
+begin;
+reset role;
+insert into public.return_legs(id,owner_id,route,max_detour_meters,capacity_kg,cargo_profile,depart_at,capacity_m3)
+values ('10000000-0000-0000-0000-000000000001','driver','SRID=4326;LINESTRING(-122.690 45.505,-122.650 45.508,-122.610 45.512)',800,100,'[0.3,0.6,0.6,0.6,0.3,0.2,0.5,0.4]',now()+interval '1 day',1);
+select t.as_user('driver');
+select public.add_cargo_compartment('10000000-0000-0000-0000-000000000001','Bay A','ambient',100,0.8);
+select t.assert(t.raises($$select public.add_cargo_compartment('10000000-0000-0000-0000-000000000001','Chilled','chilled',10,0.1)$$,'vehicle_not_chilled'), 'bay declarations cannot upgrade vehicle refrigeration');
+reset role;
+insert into public.delivery_requests(id,owner_id,pickup,dropoff,payload_kg,handling_note,cargo_profile,volume_m3,handling_minutes,delivery_due_at)
+values ('10000000-0000-0000-0000-000000000002','sender','SRID=4326;POINT(-122.680 45.5055)','SRID=4326;POINT(-122.620 45.5112)',10,'SYNTHETIC committed delivery','[0,0.6,0.6,0.4,0.1,0.8,0.6,0.8]',0.6,5,now()+interval '1 day 40 minutes'),
+('10000000-0000-0000-0000-000000000003','sender','SRID=4326;POINT(-122.670 45.5065)','SRID=4326;POINT(-122.660 45.5075)',10,'SYNTHETIC disruptive pickup','[0,0.6,0.6,0.4,0.1,0.8,0.6,0.8]',0.2,30,now()+interval '2 days');
+select t.as_user('sender');
+select public.propose_loop('10000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001');
+select t.assert(public.match_diagnostics_for_request('10000000-0000-0000-0000-000000000003')->'rejections' @> '[{"reason":"pooled_schedule"}]', 'a new pickup cannot break an existing delivery deadline');
+select t.assert(t.raises($$select public.propose_loop('10000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000001')$$,'leg_not_compatible'), 'booking protects existing pooled commitments');
+reset role;
+update public.delivery_requests set handling_minutes=0,volume_m3=0.3 where id='10000000-0000-0000-0000-000000000003';
+select t.as_user('sender');
+select t.assert(public.match_diagnostics_for_request('10000000-0000-0000-0000-000000000003')->'rejections' @> '[{"reason":"compartment"}]', 'compartment volume is checked independently of total van capacity');
+reset role;
+update public.delivery_requests set volume_m3=null where id='10000000-0000-0000-0000-000000000003';
+select t.as_user('sender');
+select t.assert(public.match_diagnostics_for_request('10000000-0000-0000-0000-000000000003')->'rejections' @> '[{"reason":"volume_unknown"}]', 'unknown volume is not treated as zero in a configured bay');
+reset role;
+update public.delivery_requests set volume_m3=0.2 where id='10000000-0000-0000-0000-000000000003';
+select t.as_user('sender');
+select public.propose_loop('10000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000001');
+select t.assert((select matched_compartment_id is not null from public.delivery_requests where id='10000000-0000-0000-0000-000000000003'), 'booking stores a compatible compartment assignment');
+select t.as_user('driver');
+select t.assert(t.raises($$update public.return_legs set depart_at=depart_at+interval '2 hours' where id='10000000-0000-0000-0000-000000000001'$$,'pooled_schedule_conflict'), 'changing departure cannot break committed windows');
+select t.assert(jsonb_array_length(public.cargo_manifest('10000000-0000-0000-0000-000000000001')->'stops')=4, 'manifest accounts for every pooled pickup and drop-off');
+select t.assert(t.raises($$select public.add_cargo_compartment('10000000-0000-0000-0000-000000000001','Late bay','ambient',10,0.1)$$,'compartments_locked_after_booking'), 'bay setup is frozen while bookings exist');
+select public.save_route_template('10000000-0000-0000-0000-000000000001','SYNTHETIC compartment route');
+select public.post_route_template((select id from public.route_templates where name='SYNTHETIC compartment route'),now()+interval '2 days') as compartment_route \gset
+select t.assert((select capacity_m3 from public.return_legs where id=:'compartment_route')=1, 'route reuse preserves van volume');
+select t.assert((select count(*) from public.cargo_compartments where leg_id=:'compartment_route')=1, 'route reuse recreates separate compartments');
+select t.as_user('rival');
+select t.assert(t.raises($$select public.cargo_manifest('10000000-0000-0000-0000-000000000001')$$,'leg_not_found'), 'outsiders cannot read the cargo manifest');
+select t.as_user('sender');
+select public.cancel_loop('10000000-0000-0000-0000-000000000002','SYNTHETIC cancellation');
+select public.cancel_loop('10000000-0000-0000-0000-000000000003','SYNTHETIC cancellation');
+select public.save_delivery_template('10000000-0000-0000-0000-000000000002','SYNTHETIC recurring plan');
+select public.post_delivery_template((select id from public.delivery_templates where name='SYNTHETIC recurring plan'),now()+interval '2 days',now()+interval '2 days 1 hour',now()+interval '2 days 2 hours','10000000-0000-0000-0000-000000000010') as planned_request \gset
+select t.assert(public.post_delivery_template((select id from public.delivery_templates where name='SYNTHETIC recurring plan'),now()+interval '2 days',now()+interval '2 days 1 hour',now()+interval '2 days 2 hours','10000000-0000-0000-0000-000000000010')=:'planned_request'::uuid, 'delivery plan retries do not create duplicate requests');
+select t.assert(t.raises($$select public.post_delivery_template((select id from public.delivery_templates where name='SYNTHETIC recurring plan'),now()+interval '2 days',now()+interval '2 days 1 hour',now()+interval '2 days 3 hours','10000000-0000-0000-0000-000000000010')$$,'post_key_conflict'), 'a posting key cannot be replayed with different arguments');
+select t.assert(t.raises($$select public.post_delivery_template((select id from public.delivery_templates limit 1),now()-interval '1 day',now(),now()+interval '1 hour',gen_random_uuid())$$,'future_window_required'), 'plan reuse requires a fresh future window');
+select t.as_user('driver');
+select t.assert((select count(*) from public.delivery_templates)=0, 'delivery templates remain sender-private');
+reset role;
+insert into public.delivery_requests(id,owner_id,pickup,dropoff,payload_kg,handling_note,cargo_profile,volume_m3,require_verified_photos,require_loading_check,require_recipient_code)
+values ('10000000-0000-0000-0000-000000000004','sender','SRID=4326;POINT(-122.680 45.5055)','SRID=4326;POINT(-122.620 45.5112)',10,'SYNTHETIC verified handoff','[0,0.6,0.6,0.4,0.1,0.8,0.6,0.8]',0.2,false,true,true);
+select t.as_user('sender');
+select public.propose_loop('10000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000001');
+select public.accept_loop('10000000-0000-0000-0000-000000000004');
+select t.assert(t.raises($$select * from private.recipient_challenges$$,'permission denied'), 'recipient code hashes are never client-readable');
+select t.assert(length(public.issue_recipient_code('10000000-0000-0000-0000-000000000004'))=12, 'sender obtains a private recipient code');
+select t.as_user('driver');
+select public.accept_loop('10000000-0000-0000-0000-000000000004');
+select t.assert(t.raises($$select public.record_handoff('10000000-0000-0000-0000-000000000004','pickup','handoffs/10000000-0000-0000-0000-000000000004/pickup-a.png')$$,'photo_not_verified'), 'strict pickup cannot be forged with a nonexistent object key');
+select t.assert(t.raises($$select public.attest_handoff('10000000-0000-0000-0000-000000000004','pickup','handoffs/10000000-0000-0000-0000-000000000004/pickup-a.png','driver',10,'image/png','etag')$$,'permission denied'), 'clients cannot forge server photo verification');
+reset role;
+set role service_role;
+select public.attest_handoff('10000000-0000-0000-0000-000000000004','pickup','handoffs/10000000-0000-0000-0000-000000000004/pickup-a.png','driver',10,'image/png','etag');
+reset role;
+select t.as_user('driver');
+select t.assert(t.raises($$select public.record_handoff('10000000-0000-0000-0000-000000000004','pickup','handoffs/10000000-0000-0000-0000-000000000004/pickup-a.png')$$,'loading_check_required'), 'verified pickup still requires the driver loading checklist');
+select t.assert(t.raises($$select public.record_loading_check('10000000-0000-0000-0000-000000000004',true,false,true)$$,'complete_loading_check_required'), 'partial loading checks fail explicitly');
+select public.record_loading_check('10000000-0000-0000-0000-000000000004',true,true,true);
+select public.record_handoff('10000000-0000-0000-0000-000000000004','pickup','handoffs/10000000-0000-0000-0000-000000000004/pickup-a.png');
+reset role;
+select t.assert(t.raises($$select public.attest_handoff('10000000-0000-0000-0000-000000000004','pickup','handoffs/10000000-0000-0000-0000-000000000004/pickup-a.png','driver',10,'image/png','changed-etag')$$,'photo_changed_after_recording'), 'reconfirmation cannot rewrite the recorded object fingerprint');
+set role service_role;
+select public.attest_handoff('10000000-0000-0000-0000-000000000004','delivery','handoffs/10000000-0000-0000-0000-000000000004/delivery-a.png','driver',10,'image/png','etag');
+reset role;
+update private.recipient_challenges set code_hash=encode(sha256(convert_to('123abc456def','UTF8')),'hex') where request_id='10000000-0000-0000-0000-000000000004';
+select t.as_user('driver');
+select t.assert(public.record_handoff('10000000-0000-0000-0000-000000000004','delivery','handoffs/10000000-0000-0000-0000-000000000004/delivery-a.png')='accepted_by_both', 'delivery photo alone does not complete a code-required loop');
+select t.assert((public.confirm_recipient_code('10000000-0000-0000-0000-000000000004','000000000000')->>'ok')::boolean=false, 'wrong recipient code returns an explicit failure');
+reset role;
+select t.assert((select attempts from private.recipient_challenges where request_id='10000000-0000-0000-0000-000000000004')=1, 'failed code attempts persist rather than rolling back');
+select t.assert((select count(*) from public.savings_ledger where request_id='10000000-0000-0000-0000-000000000004')=0, 'ledger credit waits for recipient confirmation');
+select t.as_user('driver');
+select public.confirm_recipient_code('10000000-0000-0000-0000-000000000004','000000000000') from generate_series(1,4);
+select t.assert(public.confirm_recipient_code('10000000-0000-0000-0000-000000000004','123abc456def')->>'error'='recipient_code_locked', 'five wrong attempts lock even the correct old code');
+select t.as_user('sender');
+select t.assert(t.raises($$select public.confirm_recipient_code('10000000-0000-0000-0000-000000000004','123abc456def')$$,'matched_driver_required'), 'sender cannot impersonate recipient confirmation');
+select public.issue_recipient_code('10000000-0000-0000-0000-000000000004') as recipient_replacement \gset
+select t.as_user('driver');
+select t.assert((public.confirm_recipient_code('10000000-0000-0000-0000-000000000004',:'recipient_replacement')->>'ok')::boolean, 'sender replacement resets lockout and completes with its new code');
+select t.assert((public.confirm_recipient_code('10000000-0000-0000-0000-000000000004',:'recipient_replacement')->>'ok')::boolean, 'confirmation retries stay idempotent');
+reset role;
+select t.assert((select count(*) from public.savings_ledger where request_id='10000000-0000-0000-0000-000000000004')=2, 'recipient confirmation credits each party exactly once');
+insert into public.return_legs(id,owner_id,route,max_detour_meters,capacity_kg,cargo_profile,depart_at,capacity_m3)
+  select '10000000-0000-0000-0000-000000000005',owner_id,route,max_detour_meters,capacity_kg,cargo_profile,now()+interval '1 day',1
+  from public.return_legs where id='10000000-0000-0000-0000-000000000001';
+select t.as_user('driver');
+select public.add_cargo_compartment('10000000-0000-0000-0000-000000000005','Separate A','ambient',50,0.4);
+select public.add_cargo_compartment('10000000-0000-0000-0000-000000000005','Separate B','ambient',50,0.4);
+reset role;
+insert into public.delivery_requests(id,owner_id,pickup,dropoff,payload_kg,handling_note,cargo_profile,volume_m3)
+  select '10000000-0000-0000-0000-000000000006','sender',pickup,dropoff,10,'SYNTHETIC odour-producing cargo','[0,0.6,0.6,0.4,0.9,0,0.6,0.8]',0.1
+  from public.delivery_requests where id='10000000-0000-0000-0000-000000000002';
+insert into public.delivery_requests(id,owner_id,pickup,dropoff,payload_kg,handling_note,cargo_profile,volume_m3)
+  select '10000000-0000-0000-0000-000000000007','sender',pickup,dropoff,10,'SYNTHETIC odour-absorbing cargo',cargo_profile,0.1
+  from public.delivery_requests where id='10000000-0000-0000-0000-000000000002';
+select t.as_user('sender');
+select public.propose_loop('10000000-0000-0000-0000-000000000006','10000000-0000-0000-0000-000000000005');
+select public.propose_loop('10000000-0000-0000-0000-000000000007','10000000-0000-0000-0000-000000000005');
+select t.assert((select count(distinct matched_compartment_id) from public.delivery_requests where matched_leg_id='10000000-0000-0000-0000-000000000005')=2, 'conflicting loads use separate compatible bays, not the same bay with spare room');
+select t.as_user('driver');
+select public.create_cooperative('SYNTHETIC delivery plan network') as plan_network \gset
+select public.create_cooperative_invite(:'plan_network') as plan_invite \gset
+select t.as_user('sender');
+select public.join_cooperative(:'plan_invite');
+reset role;
+update public.delivery_requests set cooperative_id=:'plan_network' where id='10000000-0000-0000-0000-000000000002';
+select t.as_user('sender');
+select public.save_delivery_template('10000000-0000-0000-0000-000000000002','SYNTHETIC private delivery plan');
+select public.post_delivery_template((select id from public.delivery_templates where name='SYNTHETIC private delivery plan'),now()+interval '3 days',now()+interval '3 days 1 hour',now()+interval '3 days 2 hours',gen_random_uuid()) as private_delivery \gset
+select t.assert((select cooperative_id from public.delivery_requests where id=:'private_delivery')=:'plan_network'::uuid, 'delivery plans preserve private matching networks');
+select t.assert((select cooperative_id is null from public.delivery_requests where id=:'planned_request'), 'later source edits cannot change an earlier plan snapshot');
+select t.as_user('driver');
+select public.remove_cooperative_member(:'plan_network','sender');
+select t.as_user('sender');
+select t.assert(t.raises($$select public.post_delivery_template((select id from public.delivery_templates where name='SYNTHETIC private delivery plan'),now()+interval '3 days',now()+interval '3 days 1 hour',now()+interval '3 days 2 hours',gen_random_uuid())$$,'cooperative_membership_required'), 'revoked delivery plans never fall back to public');
+reset role;
+insert into public.delivery_requests(owner_id,pickup,dropoff,payload_kg,handling_note,cargo_profile,volume_m3,matched_leg_id,handshake_status,handling_minutes)
+  select 'sender',pickup,dropoff,0.5,'SYNTHETIC planning-limit fixture',cargo_profile,0.001,
+    '10000000-0000-0000-0000-000000000005','proposed',0
+  from public.delivery_requests cross join generate_series(1,18) where id='10000000-0000-0000-0000-000000000007';
+insert into public.delivery_requests(id,owner_id,pickup,dropoff,payload_kg,handling_note,cargo_profile,volume_m3)
+  select '10000000-0000-0000-0000-000000000008','sender',pickup,dropoff,0.5,'SYNTHETIC twenty-first load',cargo_profile,0.001
+  from public.delivery_requests where id='10000000-0000-0000-0000-000000000007';
+select t.as_user('sender');
+select t.assert(public.match_diagnostics_for_request('10000000-0000-0000-0000-000000000008')->'rejections' @> '[{"reason":"stop_limit"}]', 'exactly twenty reserved deliveries reject a twenty-first explicitly');
+select t.assert(t.raises($$select public.propose_loop('10000000-0000-0000-0000-000000000008','10000000-0000-0000-0000-000000000005')$$,'leg_not_compatible'), 'planning limit is enforced at booking, not just diagnostics');
 reset role;
 rollback;
 

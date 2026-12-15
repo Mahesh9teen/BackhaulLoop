@@ -58,6 +58,7 @@ export function PostLeg({ vehicle, onPosted }: { vehicle: VehicleType; onPosted:
         route: lineWkt(points.map(([x, y]) => unproject(x, y))),
         max_detour_meters: Number(f.get("detour")),
         capacity_kg: Number(f.get("capacity")),
+        capacity_m3: f.get("volume") ? Number(f.get("volume")) : null,
         cargo_profile: vectorLiteral(preset.profile),
         depart_at: new Date(String(f.get("depart"))).toISOString(),
         average_speed_kph: Number(f.get("speed")),
@@ -89,7 +90,8 @@ export function PostLeg({ vehicle, onPosted }: { vehicle: VehicleType; onPosted:
         <label htmlFor="depart">Departure</label>
         <input id="depart" name="depart" type="datetime-local" defaultValue={defaultDepart} required />
       </div>
-      <div className="field"><label htmlFor="speed">Estimated average speed (km/h)</label><input id="speed" name="speed" type="number" min={5} max={100} step={0.01} defaultValue={30} required /><span className="small muted">Used for per-request time estimates, not live traffic or a route-wide multi-stop schedule.</span></div>
+      <div className="field"><label htmlFor="leg-volume">Spare volume (m³, optional)</label><input id="leg-volume" name="volume" type="number" min={0.001} max={100} step={0.001} /><span className="small muted">If set, every load must have known volume. Configure separate bays below before reservations.</span></div>
+      <div className="field"><label htmlFor="speed">Estimated average speed (km/h)</label><input id="speed" name="speed" type="number" min={5} max={100} step={0.01} defaultValue={30} required /><span className="small muted">Used for the whole pooled route, including handling and waiting; not live traffic.</span></div>
       <CooperativePicker id="leg-cooperative" />
       {error && <div className="alert" role="alert">{error}</div>}
       <div className="btn-row">
@@ -117,6 +119,11 @@ export function PostRequest({ onPosted }: { onPosted: () => void }) {
         pickup: pointWkt(unproject(...pickup)),
         dropoff: pointWkt(unproject(...dropoff)),
         payload_kg: Number(f.get("payload")),
+        volume_m3: f.get("volume") ? Number(f.get("volume")) : null,
+        required_compartment: String(f.get("compartment")),
+        require_verified_photos: f.get("verified") === "on",
+        require_loading_check: f.get("loading") === "on",
+        require_recipient_code: f.get("recipient") === "on",
         handling_note: note.trim(),
         cargo_profile: vectorLiteral(CARGO_PRESETS[cargo].profile),
         ...(f.get("due") ? { delivery_due_at: new Date(String(f.get("due"))).toISOString() } : {}),
@@ -143,6 +150,16 @@ export function PostRequest({ onPosted }: { onPosted: () => void }) {
           <label htmlFor="payload">Payload (kg)</label>
           <input id="payload" name="payload" type="number" min={0.5} max={2000} step={0.5} defaultValue={15} required />
         </div>
+      </div>
+      <div className="grid-2">
+        <div className="field"><label htmlFor="request-volume">Cargo volume (m³, optional)</label><input id="request-volume" name="volume" type="number" min={0.001} max={100} step={0.001} /><span className="small muted">Required for matching volume-limited trips or configured bays; unknown volume is not zero.</span></div>
+        <div className="field"><label htmlFor="request-compartment">Required separate bay</label><select id="request-compartment" name="compartment"><option value="any">Any compatible bay / legacy unconfigured trip</option><option value="ambient">Separate ambient bay</option><option value="chilled">Separate chilled bay</option></select></div>
+      </div>
+      <div className="stack">
+        <label className="small"><input name="verified" type="checkbox" defaultChecked /> Require server-verified uploaded photo objects (always required with recipient code)</label>
+        <label className="small"><input name="loading" type="checkbox" defaultChecked /> Require driver loading checklist before pickup</label>
+        <label className="small"><input name="recipient" type="checkbox" defaultChecked /> Require recipient code before delivery completion / ledger credit</label>
+        <span className="small muted">Selected by default for new deliveries; existing requests keep their original workflow. Share codes privately with the recipient. Photos/checklists/codes are evidence, not safety or identity certification.</span>
       </div>
       <div className="field">
         <label htmlFor="due">Agreed delivery deadline (optional, local time)</label>

@@ -8,6 +8,8 @@ import { RequireAuth } from "@/components/shell/RequireAuth";
 import { useAccount } from "@/components/shell/AccountProvider";
 import { PostLeg, PostRequest } from "@/components/account/PostForms";
 import { SavedRoutes } from "@/components/account/SavedRoutes";
+import { CargoManifest } from "@/components/account/CargoManifest";
+import { DeliveryPlans } from "@/components/account/DeliveryPlans";
 import { Cooperatives } from "@/components/account/Cooperatives";
 import { ProfileForm } from "@/components/account/ProfileForm";
 import { CardHeader, EmptyState, IconChip, PageHead } from "@/components/ui/primitives";
@@ -32,7 +34,7 @@ export function RoutesPage() {
   return (
     <>
       <PageHead title="Return trips" description="Trace the road your van drives home empty. Neighbours' deliveries along it become your extra revenue." />
-      <RequireAuth>{profile && <div className="stack"><PostLeg vehicle={profile.vehicle_type} onPosted={bump} /><SavedRoutes onPosted={bump} /></div>}</RequireAuth>
+      <RequireAuth>{profile && <div className="stack"><PostLeg vehicle={profile.vehicle_type} onPosted={bump} /><CargoManifest /><SavedRoutes onPosted={bump} /></div>}</RequireAuth>
     </>
   );
 }
@@ -42,7 +44,7 @@ export function DeliveriesPage() {
   return (
     <>
       <PageHead title="Deliveries" description="Post something that needs to move. Exact pickup and drop-off stay private until a driver and you both accept." />
-      <RequireAuth><PostRequest onPosted={bump} /></RequireAuth>
+      <RequireAuth><div className="stack"><PostRequest onPosted={bump} /><DeliveryPlans onPosted={bump} /></div></RequireAuth>
     </>
   );
 }
