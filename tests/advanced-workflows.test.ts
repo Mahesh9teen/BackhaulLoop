@@ -89,4 +89,7 @@ describe("operational exception status", () => {
     expect(operationState({ ...row, handshake_status: "proposed" }, now)).toBe("awaiting acceptance");
     expect(operationState({ ...row, handshake_status: "pending" }, now)).toBe("unmatched");
   });
+  it("keeps cancellation terminal even if the old deadline passed", () => {
+    expect(operationState({ ...row, handshake_status: "cancelled", delivery_due_at: "2026-12-16T09:00:00Z" }, now)).toBe("cancelled");
+  });
 });

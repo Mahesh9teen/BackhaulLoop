@@ -251,6 +251,40 @@ select t.assert(t.raises($$select public.propose_loop('00000000-0000-0000-0000-0
 select t.assert((select matched_leg_id is null and handshake_status = 'pending'
                 from public.delivery_requests where id = '00000000-0000-0000-0000-0000000000d3'),
                 'rejected stale proposal leaves the request unchanged');
+select public.accept_loop('00000000-0000-0000-0000-0000000000d1');
+select t.as_user('driver');
+select public.accept_loop('00000000-0000-0000-0000-0000000000d1');
+select public.log_delivery_exception('00000000-0000-0000-0000-0000000000d1', 'delay', 'SYNTHETIC delay');
+select t.assert((select count(*) from public.delivery_exceptions) = 1, 'driver sees shared exception');
+select t.as_user('sender');
+select t.assert((select count(*) from public.delivery_exceptions) = 1, 'sender sees shared exception');
+select public.resolve_delivery_exception((select id from public.delivery_exceptions limit 1), 'SYNTHETIC resolved');
+select t.assert((select resolved_at is not null and resolution = 'SYNTHETIC resolved' from public.delivery_exceptions), 'exception resolution persists');
+select t.as_user('rival');
+select t.assert((select count(*) from public.delivery_exceptions) = 0, 'rival cannot read delivery exceptions');
+select t.assert(t.raises($$select public.cancel_loop('00000000-0000-0000-0000-0000000000d1', 'not my loop')$$, 'not_a_party'), 'rival cannot cancel a reservation');
+select t.as_user('driver');
+select t.assert(public.cancel_loop('00000000-0000-0000-0000-0000000000d1', 'SYNTHETIC cancellation') = 'cancelled', 'driver cancels before pickup');
+select t.assert(public.cancel_loop('00000000-0000-0000-0000-0000000000d1', 'duplicate') = 'cancelled', 'cancellation retry is idempotent');
+select t.as_user('sender');
+select t.assert((select matched_leg_id is null and cancelled_leg_id = '00000000-0000-0000-0000-0000000000a2'
+                and cancellation_reason = 'SYNTHETIC cancellation'
+                from public.delivery_requests where id = '00000000-0000-0000-0000-0000000000d1'), 'cancellation releases capacity and preserves original audit details');
+select t.assert((select count(*) from public.find_matches_for_request('00000000-0000-0000-0000-0000000000d3')) = 1, 'released capacity is available to another request');
+select t.assert((select count(*) from public.request_board() where id = '00000000-0000-0000-0000-0000000000d1') = 0, 'cancelled request is not advertised');
+select t.assert(t.raises($$select public.propose_loop('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000a2')$$, 'request_not_available'), 'cancelled request cannot be reproposed');
+select t.assert(t.raises($$select public.cancel_loop('00000000-0000-0000-0000-0000000000b1', 'already delivered')$$, 'cancellation_not_allowed'), 'delivered loop cannot be cancelled');
+select public.accept_loop('00000000-0000-0000-0000-0000000000c1');
+select t.as_user('driver');
+select public.accept_loop('00000000-0000-0000-0000-0000000000c1');
+select public.record_handoff('00000000-0000-0000-0000-0000000000c1', 'pickup', 'handoffs/00000000-0000-0000-0000-0000000000c1/pickup-test.png');
+select t.assert(t.raises($$select public.cancel_loop('00000000-0000-0000-0000-0000000000c1', 'already collected')$$, 'cancellation_not_allowed'), 'collected cargo cannot be cancelled to free occupied capacity');
+select public.save_route_template('00000000-0000-0000-0000-0000000000a2', 'SYNTHETIC template');
+select t.assert((select count(*) from public.route_templates) = 1, 'owner sees saved route template');
+select t.assert(public.post_route_template((select id from public.route_templates limit 1), now() + interval '1 day') is not null, 'saved route posts with a new departure');
+select t.assert(t.raises($$select public.post_route_template((select id from public.route_templates limit 1), now() - interval '1 day')$$, 'departure_must_be_future'), 'template cannot post an expired trip');
+select t.as_user('rival');
+select t.assert((select count(*) from public.route_templates) = 0, 'rival cannot read saved routes');
 reset role;
 rollback;
 
@@ -265,12 +299,112 @@ select t.assert(t.raises($$update public.validation_experiments set successes = 
 select t.assert(t.raises($$update public.validation_experiments set observations = 10, successes = 5$$, 'violates check'), 'observations require a source reference');
 update public.validation_experiments set observations = 10, successes = 5, evidence_note = 'ANONYMOUS-TEST-01', evidence_level = 2, decision = 'continue';
 select t.assert((select observations = 10 and successes = 5 from public.validation_experiments), 'valid research evidence persists');
+select t.assert((select count(*) from public.validation_history) = 2, 'initial and updated research snapshots are preserved');
+select t.assert((select snapshot->>'observations' from public.validation_history order by revision limit 1) = '0', 'history retains original zero-observation state');
+select t.assert(t.raises($$delete from public.validation_history$$, 'permission denied'), 'research history cannot be deleted by the client');
 select t.as_user('rival');
 select t.assert((select count(*) from public.validation_experiments) = 0, 'other accounts cannot read research evidence');
+select t.assert((select count(*) from public.validation_history) = 0, 'other accounts cannot read research history');
 with changed as (update public.validation_experiments set decision = 'stop' returning id)
 select t.assert(count(*) = 0, 'other accounts cannot modify research decisions') from changed;
 select t.as_user(null);
 select t.assert(t.raises($$select * from public.validation_experiments$$, 'permission denied'), 'anonymous research access is blocked');
+reset role;
+rollback;
+
+-- 9. Explainable scheduling, cooperative privacy and recorded pilot evidence.
+begin;
+select t.as_user('sender');
+select t.assert(t.raises($$select public.match_diagnostics_for_request('00000000-0000-0000-0000-0000000000b1')$$, 'request_not_found'), 'diagnostics require an owned pending request');
+select t.assert(t.raises($$insert into public.delivery_requests(pickup,dropoff,payload_kg,handling_note,cargo_profile,pickup_window_start) values ('SRID=4326;POINT(-122.680 45.5055)','SRID=4326;POINT(-122.620 45.5112)',1,'test','[0,0,0,0,0,0,0,0]',now())$$, 'violates check'), 'pickup windows require both bounds');
+reset role;
+insert into public.delivery_requests(id,owner_id,pickup,dropoff,payload_kg,handling_note,cargo_profile,pickup_window_start,pickup_window_end,delivery_due_at)
+values ('00000000-0000-0000-0000-0000000000f1','sender','SRID=4326;POINT(-122.680 45.5055)','SRID=4326;POINT(-122.620 45.5112)',1,'scheduled test','[0,0,0,0,0,0,0,0]',now()+interval '2 days',now()+interval '2 days 1 hour',now()+interval '2 days 2 hours');
+select t.as_user('sender');
+select t.assert((public.match_diagnostics_for_request('00000000-0000-0000-0000-0000000000f1')->'matches'->0->>'estimated_pickup_at')::timestamptz = now()+interval '2 days', 'early arrival waits for pickup opening');
+reset role;
+update public.delivery_requests set pickup_window_start=now()+interval '1 minute',pickup_window_end=now()+interval '2 minutes',delivery_due_at=now()+interval '3 minutes' where id='00000000-0000-0000-0000-0000000000f1';
+select t.as_user('sender');
+select t.assert(jsonb_array_length(public.match_diagnostics_for_request('00000000-0000-0000-0000-0000000000f1')->'matches')=0, 'missed estimated windows reject all proposals');
+select t.assert(public.match_diagnostics_for_request('00000000-0000-0000-0000-0000000000f1')->'rejections' @> '[{"reason":"pickup_window"}]', 'diagnostics explain pickup rejection');
+select t.assert(public.match_diagnostics_for_request('00000000-0000-0000-0000-0000000000f1')->'rejections' @> '[{"reason":"delivery_deadline"}]', 'diagnostics explain deadline rejection');
+select t.assert(t.raises($$select public.propose_loop('00000000-0000-0000-0000-0000000000f1','00000000-0000-0000-0000-0000000000a2')$$,'leg_not_compatible'), 'booking enforces the same timing checks');
+select public.create_cooperative('SYNTHETIC cooperative') as coop_id \gset
+select public.create_cooperative_invite(:'coop_id') as invite \gset
+reset role;
+insert into public.cooperative_invites(token_hash,cooperative_id,expires_at)
+  values(encode(sha256(convert_to(repeat('00000000-0000-0000-0000-000000000001',2),'UTF8')),'hex'),:'coop_id',now()-interval '1 minute');
+select t.as_user('rival');
+select t.assert(t.raises(format('select public.join_cooperative(%L)',repeat('00000000-0000-0000-0000-000000000001',2)),'invalid_invitation'), 'expired invitations cannot grant membership');
+select t.as_user('driver');
+select t.assert((select count(*) from public.cooperatives)=0, 'nonmembers cannot discover a cooperative');
+select public.join_cooperative(:'invite');
+select t.assert((select count(*) from public.cooperatives)=1, 'a valid invitation grants membership');
+select t.assert(t.raises(format('select public.join_cooperative(%L)', :'invite'),'invalid_invitation'), 'invitation cannot be replayed');
+select t.assert(t.raises(format('select public.create_cooperative_invite(%L)', :'coop_id'),'cooperative_owner_required'), 'members cannot mint owner invitations');
+select t.assert(t.raises($$select * from public.cooperative_invites$$,'permission denied'), 'invitation hashes are not readable by members');
+reset role;
+insert into public.delivery_requests(id,owner_id,pickup,dropoff,payload_kg,handling_note,cargo_profile)
+  select '00000000-0000-0000-0000-0000000000f2',owner_id,pickup,dropoff,payload_kg,handling_note,cargo_profile
+  from public.delivery_requests where id='00000000-0000-0000-0000-0000000000f1';
+update public.return_legs set cooperative_id=:'coop_id' where id='00000000-0000-0000-0000-0000000000a2';
+update public.delivery_requests set cooperative_id=:'coop_id',pickup_window_start=null,pickup_window_end=null,delivery_due_at=null where id='00000000-0000-0000-0000-0000000000f1';
+select t.as_user('sender');
+select t.assert(jsonb_array_length(public.match_diagnostics_for_request('00000000-0000-0000-0000-0000000000f1')->'matches')=1, 'same-cooperative members can match');
+select t.assert(not exists(select 1 from public.find_matches_for_request('00000000-0000-0000-0000-0000000000f2') where leg_id='00000000-0000-0000-0000-0000000000a2'), 'private legs do not enter compatible public matching');
+reset role;
+update public.delivery_requests set pickup_window_start=e.estimated_pickup_at,pickup_window_end=e.estimated_pickup_at,delivery_due_at=e.estimated_delivery_at
+  from private.evaluate_legs('00000000-0000-0000-0000-0000000000f1') e
+  where delivery_requests.id='00000000-0000-0000-0000-0000000000f1' and e.leg_id='00000000-0000-0000-0000-0000000000a2';
+select t.as_user('sender');
+select t.assert(jsonb_array_length(public.match_diagnostics_for_request('00000000-0000-0000-0000-0000000000f1')->'matches')=1, 'exact estimated pickup and deadline boundaries remain feasible');
+select t.as_user('rival');
+select t.assert(not exists(select 1 from public.request_board() where id='00000000-0000-0000-0000-0000000000f1'), 'private requests never appear on an outsider board');
+select t.assert(t.raises($$select public.match_diagnostics_for_request('00000000-0000-0000-0000-0000000000f1')$$,'request_not_found'), 'outsiders cannot obtain match diagnostics');
+select t.assert(t.raises(format('insert into public.delivery_requests(pickup,dropoff,payload_kg,handling_note,cargo_profile,cooperative_id) values (%L,%L,1,%L,%L,%L)','SRID=4326;POINT(-122.680 45.5055)','SRID=4326;POINT(-122.620 45.5112)','test','[0,0,0,0,0,0,0,0]', :'coop_id'),'cooperative_membership_required'), 'outsiders cannot post into a private cooperative');
+select t.as_user('sender');
+select public.propose_loop('00000000-0000-0000-0000-0000000000f1','00000000-0000-0000-0000-0000000000a2');
+select t.assert((select estimated_pickup_at is not null and estimated_delivery_at is not null from public.delivery_requests where id='00000000-0000-0000-0000-0000000000f1'), 'booking persists timing estimates');
+reset role;
+update public.return_legs set depart_at=depart_at+interval '1 hour' where id='00000000-0000-0000-0000-0000000000a2';
+select t.as_user('driver');
+select t.assert(t.raises($$select public.accept_loop('00000000-0000-0000-0000-0000000000f1')$$,'leg_not_compatible'), 'changed departure cannot bypass timing at acceptance');
+reset role;
+update public.return_legs set depart_at=depart_at-interval '1 hour' where id='00000000-0000-0000-0000-0000000000a2';
+select t.as_user('driver');
+select public.save_route_template('00000000-0000-0000-0000-0000000000a2','SYNTHETIC private');
+select t.assert((select cooperative_id from public.route_templates where name='SYNTHETIC private')=:'coop_id'::uuid, 'templates preserve their private network');
+select public.post_route_template((select id from public.route_templates where name='SYNTHETIC private'),now()+interval '1 day') as private_posted_leg \gset
+select t.assert((select cooperative_id from public.return_legs where id=:'private_posted_leg')=:'coop_id'::uuid, 'reused private templates remain private');
+reset role;
+insert into public.delivery_requests(id,owner_id,pickup,dropoff,payload_kg,handling_note,cargo_profile,cooperative_id)
+  select '00000000-0000-0000-0000-0000000000f3',owner_id,pickup,dropoff,payload_kg,handling_note,cargo_profile,cooperative_id
+  from public.delivery_requests where id='00000000-0000-0000-0000-0000000000f1';
+select t.as_user('sender');
+select public.propose_loop('00000000-0000-0000-0000-0000000000f3',:'private_posted_leg');
+select public.accept_loop('00000000-0000-0000-0000-0000000000f3');
+select t.as_user('driver');
+select public.accept_loop('00000000-0000-0000-0000-0000000000f3');
+select t.as_user('sender');
+select public.remove_cooperative_member(:'coop_id','driver');
+select t.as_user('driver');
+select t.assert(t.raises($$select public.accept_loop('00000000-0000-0000-0000-0000000000f1')$$,'leg_not_compatible'), 'revoked membership prevents accepting a pending private proposal');
+select t.assert((select count(*) from public.cooperatives)=0, 'revocation removes cooperative visibility');
+select t.assert(exists(select 1 from public.delivery_requests where id='00000000-0000-0000-0000-0000000000f3'), 'revocation preserves already accepted delivery party access');
+select t.assert(public.accept_loop('00000000-0000-0000-0000-0000000000f3')='accepted_by_both', 'accepted delivery retries stay safe after membership revocation');
+select t.assert(t.raises($$select public.post_route_template((select id from public.route_templates where name='SYNTHETIC private'),now()+interval '1 day')$$,'cooperative_membership_required'), 'revoked private templates cannot silently post publicly');
+select t.as_user('sender');
+select t.assert(t.raises($$select public.record_pilot_observation('00000000-0000-0000-0000-0000000000f1','local_courier','invoice',30,20,false,'PILOT-01')$$,'delivered_request_required'), 'pilot observations cannot turn pending work into delivery evidence');
+select t.assert(t.raises($$select public.record_pilot_observation('00000000-0000-0000-0000-0000000000b1','local_courier','invoice',30,-1,false,'PILOT-01')$$,'violates check'), 'pilot costs cannot be negative');
+select public.record_pilot_observation('00000000-0000-0000-0000-0000000000b1','local_courier','invoice',30,20,false,'PILOT-01');
+select t.assert((select count(*) from public.pilot_observations)=1, 'sender records an observation for delivered work');
+select t.assert(t.raises($$select public.record_pilot_observation('00000000-0000-0000-0000-0000000000b1','local_courier','invoice',30,20,false,'PILOT-02')$$,'duplicate key'), 'one delivery cannot inflate the pilot sample');
+select t.assert(t.raises($$update public.pilot_observations set loop_cost_usd=0$$,'permission denied'), 'recorded observations are immutable');
+select t.assert((select on_time is null from public.pilot_observations), 'deliveries without recorded deadlines have unknown reliability');
+select t.as_user('driver');
+select t.assert(t.raises($$select public.record_pilot_observation('00000000-0000-0000-0000-0000000000b1','local_courier','quote',30,20,false,'PILOT-03')$$,'delivered_request_required'), 'the matched driver cannot forge sender comparisons');
+select t.as_user('rival');
+select t.assert((select count(*) from public.pilot_observations)=0, 'pilot comparisons remain owner-private');
 reset role;
 rollback;
 

@@ -10,6 +10,8 @@ import { RequireAuth } from "@/components/shell/RequireAuth";
 import { Button } from "@/components/ui/Button";
 import { Badge, EmptyState, PageHead } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/Toast";
+import { ValidationHistory } from "./ValidationHistory";
+import { PilotComparisons } from "./PilotComparisons";
 
 interface Experiment {
   id: string;
@@ -74,6 +76,7 @@ function ExperimentCard({ row, onSaved }: { row: Experiment; onSaved: () => void
       {error && <div className="alert" role="alert">{error}</div>}
       <div><Button loading={busy} variant="primary">Save evidence</Button></div>
     </form>
+    <ValidationHistory experimentId={row.id} snapshotKey={JSON.stringify([row.observations, row.successes, row.evidence_level, row.evidence_note, row.decision])} />
   </article>;
 }
 
@@ -146,5 +149,5 @@ function ResearchWorkspace() {
 }
 
 export function ValidationDashboard() {
-  return <div className="stack"><PageHead title="Problem validation" description="Track interviews, pilot evidence and repeat use without confusing assumptions with results." /><RequireAuth needsProfile={false}><ResearchWorkspace /></RequireAuth></div>;
+  return <div className="stack"><PageHead title="Problem validation" description="Track interviews, pilot evidence and repeat use without confusing assumptions with results." /><RequireAuth needsProfile={false}><div className="stack"><PilotComparisons /><ResearchWorkspace /></div></RequireAuth></div>;
 }

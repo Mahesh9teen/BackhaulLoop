@@ -7,6 +7,8 @@ import { LoopsView } from "./LoopsView";
 import { RequireAuth } from "@/components/shell/RequireAuth";
 import { useAccount } from "@/components/shell/AccountProvider";
 import { PostLeg, PostRequest } from "@/components/account/PostForms";
+import { SavedRoutes } from "@/components/account/SavedRoutes";
+import { Cooperatives } from "@/components/account/Cooperatives";
 import { ProfileForm } from "@/components/account/ProfileForm";
 import { CardHeader, EmptyState, IconChip, PageHead } from "@/components/ui/primitives";
 import { Kpi } from "./Kpi";
@@ -19,7 +21,7 @@ export function FleetPage() {
     <>
       <PageHead title="Fleet DNA" description="Describe your vehicle and driver language. It decides which cargo your van can carry safely and which language handling notes arrive in." />
       <RequireAuth needsProfile={false}>
-        {user && <ProfileForm userId={user.id} profile={profile} onSaved={bump} />}
+        {user && <div className="stack"><ProfileForm userId={user.id} profile={profile} onSaved={bump} /><Cooperatives /></div>}
       </RequireAuth>
     </>
   );
@@ -30,7 +32,7 @@ export function RoutesPage() {
   return (
     <>
       <PageHead title="Return trips" description="Trace the road your van drives home empty. Neighbours' deliveries along it become your extra revenue." />
-      <RequireAuth>{profile && <PostLeg vehicle={profile.vehicle_type} onPosted={bump} />}</RequireAuth>
+      <RequireAuth>{profile && <div className="stack"><PostLeg vehicle={profile.vehicle_type} onPosted={bump} /><SavedRoutes onPosted={bump} /></div>}</RequireAuth>
     </>
   );
 }

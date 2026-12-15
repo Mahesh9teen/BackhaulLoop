@@ -231,7 +231,7 @@ Local verification on 2026-12-15:
 - Separate database sessions observed actual lock contention and passed last-capacity, same-request and interactive-versus-nightly booking tests. These are local concurrency checks, not a cloud load test.
 - Browser checks passed planner success/failure calculations, clearing stale approval after edits, 390px no-overflow layout, persisted light theme and explicit backend gates on protected pages.
 
-The planner models local-time windows, waiting/handling and net value but does not enforce scheduling in the matcher. Operations is a polled, RLS-filtered database view, not GPS tracking. Validation records are account-private editable aggregate snapshots with frozen experiment definitions, not verified customer evidence or an immutable audit log. See the README's advanced workspace section for retry, privacy and rollout semantics.
+The planner models local-time windows, waiting/handling and net value but does not enforce scheduling in the matcher. Operations is a polled, RLS-filtered database view, not GPS tracking. Validation records are account-private editable aggregate snapshots with frozen experiment definitions, not verified customer evidence. The subsequent workflow migration adds preserved revision history; it cannot recover changes made before history was enabled. See the README's advanced workspace section for retry, privacy and rollout semantics.
 
 Preview verification on 2026-12-15, deployment `pr73gg6yyw`:
 
@@ -244,10 +244,31 @@ Preview verification on 2026-12-15, deployment `pr73gg6yyw`:
 
 Synthetic evidence is explicitly labelled as test data, not customer findings. Synthetic accounts, requests, experiments and test photos remain in preview; the overdue UI request did not represent a real delivery. No production deployment, additional AWS service, real interview or physical delivery was performed.
 
+#### Additional workflow features
+
+Migration `20261215000002_workflow_features.sql` adds terminal, pre-pickup cancellation with capacity release; owner-only route templates; shared exception notes/resolution; and trigger-captured evidence revisions. Operations adds filtered CSV export without addresses or notes. History uses a baseline for existing experiments, then records initial/changed snapshots atomically; client grants prevent rewriting the history.
+
+Cancellation records are retained, do not trigger payments/refunds and cannot reopen the old request. Collected cargo still occupies capacity and cannot be cancelled. Former drivers lose exact request and exception access after cancellation. Exceptions are operational notes, not proof of an insurance claim or successful incident resolution. Templates retain the source cargo/capacity assumptions.
+
+The focused unit regressions cover terminal cancellation and quoted, formula-safe CSV output. SQL assertions cover cancellation/reuse, pickup/delivered rejection, route ownership/future departures, exception visibility/resolution and research history isolation/immutability. The concurrency harness also tests cancellation competing with a new reservation. Cloud/browser verification must be recorded separately after an approved preview rollout; local assertions alone do not establish deployment.
+
+Verification on 2026-12-15:
+
+- All 107 unit tests, lint, typecheck and production build passed. Configured library coverage: statements 92.20%, branches 93.31%, functions 83.56%, lines 92.77%; UI/API/service helpers remain outside that metric.
+- All five migrations and SQL assertions passed, with observed contention in last-capacity, same-request, cancellation/reuse and interactive/nightly races.
+- Preview deployment `e9m62rw3e9` applied the workflow migration; final UI deployment `xxeqdwzqv4` succeeded with all five migrations already applied. Site and backend health returned HTTP 200.
+- Real synthetic SDK tests saved/posted an owner-private template, rejected a 50 kg request while only 40 kg remained, cancelled the existing reservation and then booked the released capacity. Cancellation retries preserved the original reason/leg; collected/delivered cargo could not be cancelled.
+- SDK tests verified shared exception creation/resolution and private, non-deletable initial/updated history. Exception browser forms were not exercised end-to-end; their database workflow and permissions were exercised through SDK/SQL.
+- Browser tests saved a route from the canvas and reused it with a fresh departure, displayed both evidence revisions, confirmed cancellation, and verified that Keep loop with a filled reason made no cancellation request.
+- Native CSV download was saved and inspected: one header and exactly the one selected cancelled row, with no handling/cancellation notes or exact addresses. The integrated browser did not emit Playwright's download event, so verification used the actual saved file rather than treating the timeout as success. Empty-filter export was disabled.
+- Mobile operations/history layouts passed at 390px. The synthetic browser account was signed out after verification.
+
+Synthetic accounts, trips, experiments, exception records and photos remain in preview. No production rollout, real shipment, payment/refund or real customer research was performed. Existing AWS resource usage can incur charges.
+
 Before a real pilot, additionally exercise:
 
 - Cloud load/lock-wait behaviour at expected traffic, transaction timeout recovery and longer nightly batches. Local synchronized races do not establish production throughput.
-- Real road travel and loading-time feasibility against participants' pickup/delivery windows. Expired departures are blocked, but the matcher still does not establish arrival-time feasibility.
+- Real road travel and loading-time feasibility against participants' pickup/delivery windows. The new scheduling migration checks per-request estimates, not live traffic or a jointly feasible schedule for all pooled stops.
 - Cloud handoff retries after a lost response, expired upload URLs, interrupted uploads and missing objects. A stored object key alone is not proof of image existence, content or participant confirmation.
 - Browser sign-in/session expiry, mobile handoff, keyboard navigation, network failures and recovery without duplicate actions.
 - Nightly job deployment, failure alerting, backup/restore rehearsal and live translation or an explicitly accepted fallback.
@@ -255,6 +276,34 @@ Before a real pilot, additionally exercise:
 Do not claim these checks passed because the happy-path smoke or sequential SQL tests passed. Keep the environment, command, commit, observed result and unresolved defect for each future run; never copy tokens or participant data into the evidence record.
 
 ## Technical readiness checklist
+
+### Explainable matching and private pilot upgrade
+
+The new additive migration `20261215134033_explainable_scheduling_cooperatives_and_pilot_comparisons.sql` shares one evaluator across diagnostics, interactive/nightly reservations and pending acceptance. It checks departure, directional detours, capacity, cargo conflicts, optional pickup bounds and delivery deadlines. Estimates use the drawn route length, configured average speed, early-arrival waiting and handling at both stops. Other pooled stops/waits, traffic and real loading constraints remain outside this model.
+
+Cooperatives are private membership networks, not verified carriers or insurance. Invitation codes are single-use bearer credentials valid for seven days, stored only as hashes. Only owners mint invitations. New bookings and pending acceptance require current membership; revocation preserves existing mutually accepted assignments and their exact-address access. Public defaults remain unchanged. Private template reposting preserves the network and rejects revoked membership instead of publishing publicly.
+
+Pilot observations are immutable, owner-private, and limited to one record per sender-owned delivered request. The sender manually enters actual paid loop cost, comparable alternative quote/invoice cost, anonymised references and paid-repeat evidence. Delivery/deadline timestamps determine on-time outcomes; missing deadlines are unknown. Invoice comparisons and quoted differences are separate. Repeat share is per delivery, not customer retention. This is a recording/analysis tool, not authentication of source invoices, a controlled comparison or market-fit proof.
+
+Local unit regressions cover weighted invoice differences, quote separation, negative outcomes, absent evidence and invalid costs. Database assertions cover timing rejection/boundaries/revalidation, cooperative membership/board isolation, single-use invitations, private templates/revocation and immutable sender-only pilot records. Live deployment and browser verification are recorded separately below; earlier preview deployments alone do not establish that this migration is applied.
+
+Local verification on 2026-12-15: 114 unit tests, lint, typecheck and production build passed. Configured library coverage is 92.09% statements, 92.92% branches, 83.67% functions and 92.85% lines; the new comparison helper is above 80% in each metric. All six migrations and expanded SQL assertions passed, including expired invitations, exact time boundaries, changed departures, revoked template access and preservation of already accepted assignments. The four observed booking/cancellation races passed. UI/API/SQL are outside the unit coverage scope.
+
+Approved preview verification on 2026-12-15:
+
+- Deployment `rqlydolmr0` applied one migration, skipped the five already applied, and returned site/backend HTTP 200. The `no_api_grant` warning for `cooperative_invites` is intentional: clients must never read hashes or write invitations directly.
+- Synthetic SDK accounts created a private cooperative, redeemed a single-use invitation and could not replay it. Outsiders could neither discover the network, see its request on the board nor obtain request diagnostics.
+- Matching diagnostics reported exactly the isolated driver leg, its remaining capacity and pickup/delivery estimates. A deliberately impossible pickup/deadline request returned both rejection reasons and could not be booked. Existing expiry, mutual-acceptance privacy, real private S3 uploads, idempotent handoffs and isolated ledger credits still passed.
+- New templates remained private on repost. Cancellation released reserved capacity. A revoked member could not accept a pending private proposal or repost its template, while an already mutually accepted assignment stayed visible. Shared exception resolution and private experiment revision history still passed.
+- A sender recorded a labelled synthetic quote comparison; supplied costs and the database deadline outcome persisted. The driver could not read it and the client could not rewrite it. These numbers are synthetic, not actual payments or customer findings.
+- Browser-created synthetic account/profile/network persisted after reload. Invitation shape/hiding worked without exposing its code in the test report. Private route posting used the selected speed/network. A blocked network refresh showed an error, preserved the private selection and recovered on retry.
+- Browser delivery posting rejected a partial pickup window explicitly, then accepted corrected bounds. My loops showed a real empty private-network explanation and, for a separate public request, seven candidate legs with actual cargo, detour, expiry and timing rejection counts.
+- Pilot loading completed without errors and displayed unknown rates with no recorded evidence; recording without delivered work and empty export were disabled. Desktop dark theme and 390px mobile layouts had no horizontal overflow. Populated pilot form submission/export and invitation joining/removal were verified through SDK/SQL, not end-to-end browser forms.
+- Previously cached browser pages initially showed older UI. A normal page reload showed the new components; ordinary URL responses and cache-busted responses had the same current ETag/assets. No cache policy was changed.
+
+The synthetic browser account was signed out. No real delivery, payment, interview, production rollout or new AWS service was performed. Labelled synthetic records/photos remain in preview under the approved test scope.
+
+The existing readiness checklist below refers to earlier preview smoke checks, not this new upgrade:
 
 - [x] `npm run lint`, `npm run typecheck`, `npm run test:coverage` and `npm run build` pass.
 - [x] Docker is running and `npm run test:sql` passes on the real migrations.

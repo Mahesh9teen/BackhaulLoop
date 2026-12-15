@@ -30,6 +30,7 @@ import { Donut } from "@/components/charts/Donut";
 import { REASON_TEXT } from "@/components/reasons";
 import { useAccount } from "@/components/shell/AccountProvider";
 import { Button, ButtonLink } from "@/components/ui/Button";
+import { downloadCsv } from "@/components/ui/downloadCsv";
 import { Dropdown, type MenuEntry } from "@/components/ui/Dropdown";
 import { Modal } from "@/components/ui/Modal";
 import { Badge, CardHeader, EmptyState, IconChip, PageHead, Skeleton } from "@/components/ui/primitives";
@@ -74,7 +75,6 @@ function SortTh({ sortKey, children, f, onSort, numeric = true }: { sortKey: Sor
   );
 }
 
-const csvCell = (v: string | number) => `"${String(v).replaceAll('"', '""')}"`;
 
 export function Overview() {
   const router = useRouter();
@@ -142,14 +142,7 @@ export function Overview() {
 
   const exportCsv = () => {
     const header = ["Loop", "Payload kg", "Detour km", "Courier USD", "Loop price USD", "Sender saves USD", "Cargo safety distance"];
-    const lines = visible.map((r) => [`${r.zoneFrom} -> ${r.zoneTo}`, r.payloadKg, r.addedKm, r.courier, r.loopPrice, r.saves, r.safety.toFixed(3)].map(csvCell).join(","));
-    const blob = new Blob([[header.map(csvCell).join(","), ...lines].join("\n")], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "backhaulloop-loops.csv";
-    a.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadCsv("backhaulloop-loops.csv", header, visible.map((r) => [`${r.zoneFrom} -> ${r.zoneTo}`, r.payloadKg, r.addedKm, r.courier, r.loopPrice, r.saves, r.safety.toFixed(3)]));
     toast({ tone: "success", title: "CSV exported", description: `${visible.length} loop${visible.length === 1 ? "" : "s"} saved to backhaulloop-loops.csv` });
   };
 

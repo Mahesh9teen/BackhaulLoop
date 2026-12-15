@@ -7,6 +7,7 @@ import { backend } from "@/lib/backend";
 import { CardHeader, EmptyState, IconChip, Skeleton } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/Toast";
 import { errMessage } from "./errors";
+import { CancelLoopButton } from "./CancelLoopButton";
 
 interface RequestRow {
   id: string;
@@ -14,13 +15,16 @@ interface RequestRow {
   zone_to: string;
   payload_kg: number;
   handling_note: string;
-  handshake_status: "pending" | "proposed" | "accepted_by_both" | "delivered";
+  handshake_status: "pending" | "proposed" | "accepted_by_both" | "delivered" | "cancelled";
+  cancellation_reason: string | null;
   matched_leg_id: string | null;
   owner_id: string;
   sender_accepted: boolean;
   driver_accepted: boolean;
   loop_price_usd: number | null;
   handoff_pickup_key: string | null;
+  estimated_pickup_at: string | null;
+  estimated_delivery_at: string | null;
 }
 interface Candidate {
   leg_id: string;
@@ -29,7 +33,20 @@ interface Candidate {
   courier_quote: number;
   loop_price: number;
   sender_saves: number;
+  pickup_detour_m: number;
+  dropoff_detour_m: number;
+  remaining_capacity_kg: number;
+  estimated_pickup_at: string;
+  estimated_delivery_at: string;
 }
+interface MatchDiagnostics { checked: number; matches: Candidate[]; rejections: Array<{ reason: string; count: number }> }
+const MATCH_REASONS: Record<string, string> = {
+  expired_departure: "Departure already passed", pickup_detour: "Pickup outside detour limit",
+  dropoff_detour: "Drop-off outside detour limit", backtracking: "Pickup/drop-off would backtrack",
+  capacity: "Insufficient spare capacity", vehicle_cargo: "Vehicle lacks required cargo capabilities",
+  pooled_cargo: "Cargo conflicts with an existing load", economics: "No positive modelled price split",
+  pickup_window: "Estimated pickup misses its window", delivery_deadline: "Estimated delivery misses its deadline",
+};
 interface Incoming {
   request_id: string;
   zone_from: string;
@@ -42,13 +59,14 @@ interface Incoming {
 }
 interface BoardRow { id: string; zone_from: string; zone_to: string; payload_kg: number; handshake_status: string; mine: boolean }
 
-const STATUS_BADGE: Record<string, string> = { pending: "amber", proposed: "amber", accepted_by_both: "green", delivered: "dark" };
+const STATUS_BADGE: Record<string, string> = { pending: "amber", proposed: "amber", accepted_by_both: "green", delivered: "dark", cancelled: "red" };
 const STATUS_FILTERS: Array<{ key: "all" | RequestRow["handshake_status"]; label: string }> = [
   { key: "all", label: "All" },
   { key: "pending", label: "Pending" },
   { key: "proposed", label: "Proposed" },
   { key: "accepted_by_both", label: "Accepted" },
   { key: "delivered", label: "Delivered" },
+  { key: "cancelled", label: "Cancelled" },
 ];
 
 export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: string; refreshKey: number }) {
@@ -60,6 +78,7 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
   const [incoming, setIncoming] = useState<Incoming[]>([]);
   const [board, setBoard] = useState<BoardRow[]>([]);
   const [candidates, setCandidates] = useState<Record<string, Candidate[]>>({});
+  const [diagnostics, setDiagnostics] = useState<Record<string, MatchDiagnostics>>({});
   const [translated, setTranslated] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -68,7 +87,7 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
   const load = useCallback(async () => {
     try {
       const [r, i, b] = await Promise.all([
-        backend().from("delivery_requests").select("id,zone_from,zone_to,payload_kg,handling_note,handshake_status,matched_leg_id,owner_id,sender_accepted,driver_accepted,loop_price_usd,handoff_pickup_key").order("created_at", { ascending: false }),
+        backend().from("delivery_requests").select("id,zone_from,zone_to,payload_kg,handling_note,handshake_status,matched_leg_id,owner_id,sender_accepted,driver_accepted,loop_price_usd,handoff_pickup_key,cancellation_reason,estimated_pickup_at,estimated_delivery_at").order("created_at", { ascending: false }),
         backend().rpc("my_incoming_proposals"),
         backend().rpc("request_board"),
       ]);
@@ -117,10 +136,13 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
     setBusy(`find-${id}`);
     setError(null);
     try {
-      const { data, error: err } = await backend().rpc("find_matches_for_request", { p_request_id: id });
+      const { data, error: err } = await backend().rpc("match_diagnostics_for_request", { p_request_id: id });
       if (err) throw err;
-      const found = (data ?? []) as Candidate[];
+      if (!data) throw new Error("The backend did not return match diagnostics.");
+      const report = data as MatchDiagnostics;
+      const found = report.matches;
       setCandidates((c) => ({ ...c, [id]: found }));
+      setDiagnostics((current) => ({ ...current, [id]: report }));
       toast({ tone: found.length ? "success" : "info", title: found.length ? `${found.length} safe corridor${found.length === 1 ? "" : "s"} found` : "No safe corridor right now", description: found.length ? "Propose one to start the blind handshake." : "Forward-only, cargo-safe legs will show up here." });
     } catch (err) {
       fail("Couldn't search for matches", err);
@@ -268,6 +290,7 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
           <motion.div key={r.id} layout initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97 }} transition={{ type: "spring", stiffness: 420, damping: 34 }} className="loop" style={{ cursor: "default" }}>
             <div className="title">{r.zone_from} → {r.zone_to} · {r.payload_kg} kg <span className={`badge ${STATUS_BADGE[r.handshake_status]}`}>{r.handshake_status.replaceAll("_", " ")}</span></div>
             <div className="meta"><span>{r.handling_note}</span>{r.loop_price_usd != null && <span>loop price ${r.loop_price_usd}</span>}</div>
+            {r.estimated_pickup_at && r.estimated_delivery_at && <p className="small muted">Booked estimate: pickup {new Date(r.estimated_pickup_at).toLocaleString()} · delivery {new Date(r.estimated_delivery_at).toLocaleString()}. Not a live arrival prediction.</p>}
             <div className="btn-row">
               {r.handshake_status === "pending" && (
                 <button className="btn small" disabled={busy === `find-${r.id}`} onClick={() => findMatches(r.id)}>Find safe matches</button>
@@ -276,16 +299,25 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
                 <button className="btn small primary" disabled={!!busy} onClick={() => act(`acc-${r.id}`, () => backend().rpc("accept_loop", { p_request_id: r.id }), "You accepted the loop")}>Accept Loop</button>
               )}
               {r.handshake_status === "proposed" && r.sender_accepted && <span className="muted small">Waiting for the driver to accept…</span>}
+              {!["delivered", "cancelled"].includes(r.handshake_status) && !r.handoff_pickup_key && <CancelLoopButton requestId={r.id} disabled={!!busy || !!pendingHandoffs[r.id]} onCancelled={() => { setCandidates((current) => ({ ...current, [r.id]: [] })); void load(); }} />}
             </div>
-            {(candidates[r.id] ?? []).map((c) => (
+            {r.cancellation_reason && <p className="small">Cancelled: {r.cancellation_reason}</p>}
+            {r.handshake_status === "pending" && diagnostics[r.id] && <div className="note-box small">
+              Checked {diagnostics[r.id].checked} open legs in your matching network; showing up to 10 safe matches. Rejection reasons can overlap.
+              {diagnostics[r.id].rejections.map((rejection) => <div key={rejection.reason}>{MATCH_REASONS[rejection.reason] ?? rejection.reason}: {rejection.count}</div>)}
+              {diagnostics[r.id].checked === 0 && <div>No open legs in this network from another eligible business. Expired/closed legs and other private networks are not alternatives you can book.</div>}
+            </div>}
+            {(r.handshake_status === "pending" ? candidates[r.id] ?? [] : []).map((c) => (
               <div key={c.leg_id} className="callout small" style={{ marginTop: "0.5rem" }}>
                 Safe corridor found · +{c.added_km} km · cargo match {c.cargo_distance.toFixed(2)} · you pay ${c.loop_price} (courier ${c.courier_quote}, save ${c.sender_saves})
+                <p>Checks passed: forward direction, vehicle/pool cargo compatibility, {c.remaining_capacity_kg} kg spare capacity, pickup detour {c.pickup_detour_m} m / drop-off {c.dropoff_detour_m} m and requested time bounds.</p>
+                <p>Estimated pickup {new Date(c.estimated_pickup_at).toLocaleString()} · delivery {new Date(c.estimated_delivery_at).toLocaleString()}. Prices and timing are modelled; booking and acceptance recheck eligibility.</p>
                 <div style={{ marginTop: 6 }}>
                   <button className="btn small primary" disabled={!!busy} onClick={() => act(`prop-${r.id}`, () => backend().rpc("propose_loop", { p_request_id: r.id, p_leg_id: c.leg_id }), "Proposal sent. Addresses stay hidden until both accept")}>Propose this loop</button>
                 </div>
               </div>
             ))}
-            {candidates[r.id]?.length === 0 && <p className="muted small">No safe, forward-only corridor right now.</p>}
+            {r.handshake_status === "pending" && candidates[r.id]?.length === 0 && <p className="muted small">No safe, forward-only corridor right now.</p>}
             {handoffControls(r)}
           </motion.div>
         ))}
@@ -300,6 +332,7 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
             <div className="title">{p.zone_from} → {p.zone_to} · {p.payload_kg} kg</div>
             <div className="meta"><span>you earn ${p.loop_price_usd}</span><span>+{p.added_km} km</span><span className="badge amber">addresses locked until both accept</span></div>
             {!p.driver_accepted && <button className="btn small primary" disabled={!!busy} onClick={() => act(`dacc-${p.request_id}`, () => backend().rpc("accept_loop", { p_request_id: p.request_id }), "You accepted the loop.")}>Accept Loop</button>}
+            {p.handshake_status === "proposed" && <CancelLoopButton requestId={p.request_id} disabled={!!busy} onCancelled={() => void load()} />}
           </div>
         ))}
         {driving.map((r) => (
@@ -309,6 +342,7 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
               <button className="btn small ghost" disabled={busy === `tr-${r.id}`} onClick={() => translate(r)}>Translate to my language</button>
             </div>
             {handoffControls(r)}
+            {r.handshake_status === "accepted_by_both" && !r.handoff_pickup_key && <CancelLoopButton requestId={r.id} disabled={!!busy || !!pendingHandoffs[r.id]} onCancelled={() => void load()} />}
           </div>
         ))}
       </div>

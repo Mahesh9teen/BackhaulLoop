@@ -14,6 +14,7 @@ import type { VehicleType } from "@/lib/types";
 import { lineWkt, pointWkt, vectorLiteral } from "@/lib/wkt";
 import { CanvasEditor } from "../canvas/CanvasEditor";
 import { errMessage } from "./errors";
+import { CooperativePicker } from "./Cooperatives";
 
 const SAMPLE_ROUTE: MapPt[] = [offsetKm(1.6, 3.3), offsetKm(4.0, 2.9), offsetKm(6.4, 2.1), offsetKm(8.6, 1.6)].map((p) => project(p));
 
@@ -59,11 +60,16 @@ export function PostLeg({ vehicle, onPosted }: { vehicle: VehicleType; onPosted:
         capacity_kg: Number(f.get("capacity")),
         cargo_profile: vectorLiteral(preset.profile),
         depart_at: new Date(String(f.get("depart"))).toISOString(),
+        average_speed_kph: Number(f.get("speed")),
+        cooperative_id: f.get("cooperative") || null,
       }),
     );
   }
 
-  const [defaultDepart] = useState(() => new Date(Date.now() + 3_600_000).toISOString().slice(0, 16));
+  const [defaultDepart] = useState(() => {
+    const date = new Date(Date.now() + 3_600_000);
+    return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+  });
 
   return (
     <form className="card stack" onSubmit={submit}>
@@ -83,6 +89,8 @@ export function PostLeg({ vehicle, onPosted }: { vehicle: VehicleType; onPosted:
         <label htmlFor="depart">Departure</label>
         <input id="depart" name="depart" type="datetime-local" defaultValue={defaultDepart} required />
       </div>
+      <div className="field"><label htmlFor="speed">Estimated average speed (km/h)</label><input id="speed" name="speed" type="number" min={5} max={100} step={0.01} defaultValue={30} required /><span className="small muted">Used for per-request time estimates, not live traffic or a route-wide multi-stop schedule.</span></div>
+      <CooperativePicker id="leg-cooperative" />
       {error && <div className="alert" role="alert">{error}</div>}
       <div className="btn-row">
         <Button variant="primary" loading={busy} disabled={!!issue}>{busy ? "Posting…" : "Post return leg"}</Button>
@@ -112,6 +120,10 @@ export function PostRequest({ onPosted }: { onPosted: () => void }) {
         handling_note: note.trim(),
         cargo_profile: vectorLiteral(CARGO_PRESETS[cargo].profile),
         ...(f.get("due") ? { delivery_due_at: new Date(String(f.get("due"))).toISOString() } : {}),
+        pickup_window_start: f.get("pickup-start") ? new Date(String(f.get("pickup-start"))).toISOString() : null,
+        pickup_window_end: f.get("pickup-end") ? new Date(String(f.get("pickup-end"))).toISOString() : null,
+        handling_minutes: Number(f.get("handling")),
+        cooperative_id: f.get("cooperative") || null,
       }),
     );
   }
@@ -135,8 +147,14 @@ export function PostRequest({ onPosted }: { onPosted: () => void }) {
       <div className="field">
         <label htmlFor="due">Agreed delivery deadline (optional, local time)</label>
         <input id="due" name="due" type="datetime-local" />
-        <span className="muted small">Used by Operations to flag overdue deliveries. Confirm scheduling with your driver; matching does not guarantee arrival time.</span>
+        <span className="muted small">Matching, booking and acceptance reject an estimated missed deadline. Confirm real scheduling with your driver; these are estimates, not guaranteed arrivals.</span>
       </div>
+      <div className="grid-2">
+        <div className="field"><label htmlFor="pickup-start">Pickup window opens (optional, local time)</label><input id="pickup-start" name="pickup-start" type="datetime-local" /></div>
+        <div className="field"><label htmlFor="pickup-end">Pickup window closes (optional, local time)</label><input id="pickup-end" name="pickup-end" type="datetime-local" /></div>
+      </div>
+      <div className="field"><label htmlFor="handling">Handling time at each stop (minutes)</label><input id="handling" name="handling" type="number" min={0} max={120} defaultValue={10} required /><span className="small muted">Supply both pickup bounds or neither. Early arrival waits for opening; pickup completion and drop-off handling count towards the delivery deadline.</span></div>
+      <CooperativePicker id="request-cooperative" />
       <div className="field">
         <label htmlFor="note">Handling note (translated for the driver)</label>
         <textarea id="note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} required />

@@ -63,6 +63,12 @@ Run-Race "same-request proposal" `
   "request_not_available" `
   "select (matched_leg_id = '10000000-0000-0000-0000-000000000002')::int from public.delivery_requests where id = '20000000-0000-0000-0000-000000000003'"
 
+Run-Race "cancellation and capacity reuse" `
+  "select public.cancel_loop('20000000-0000-0000-0000-000000000001','SYNTHETIC capacity release')" `
+  "$authenticated select public.propose_loop('20000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001');" `
+  "" `
+  "select (count(*) = 1 and sum(payload_kg) = 60)::int from public.delivery_requests where matched_leg_id = '10000000-0000-0000-0000-000000000001'"
+
 Run-Race "interactive and nightly booking" `
   "select public.propose_loop('20000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000004')" `
   "set role service_role; select public.rematch_open_requests();" `

@@ -22,7 +22,7 @@ try {
     $out = Get-Content -Raw $file | docker exec -i $name psql -U postgres -v ON_ERROR_STOP=1 -q -t -A -f - 2>&1
     $code = $LASTEXITCODE
     $ErrorActionPreference = $prev
-    if ($code -ne 0) { $out | Where-Object { "$_" -match 'ERROR|FAILED|DETAIL|CONTEXT' } | ForEach-Object { Write-Host $_ }; throw "Failed: $file" }
+    if ($code -ne 0) { $out | Where-Object { "$_" -match 'ERROR|FAILED|DETAIL|CONTEXT|LINE [0-9]+:|^\s*\^' } | ForEach-Object { Write-Host $_ }; throw "Failed: $file" }
     if ("$out" -match 'ALL SQL TESTS PASSED') { Write-Host "  ALL SQL TESTS PASSED" }
   }
 
