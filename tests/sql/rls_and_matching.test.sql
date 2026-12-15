@@ -33,7 +33,7 @@ insert into public.producer_profiles (user_id, business_name, vehicle_type) valu
 insert into public.return_legs (id, owner_id, route, max_detour_meters, capacity_kg, cargo_profile, depart_at) values
   ('00000000-0000-0000-0000-0000000000a1', 'driver',
    'SRID=4326;LINESTRING(-122.690 45.505, -122.650 45.508, -122.610 45.512)',
-   800, 100, '[0.3,0.6,0.6,0.6,0.3,0.2,0.5,0.4]', now());
+   800, 100, '[0.3,0.6,0.6,0.6,0.3,0.2,0.5,0.4]', now() + interval '1 hour');
 
 insert into public.delivery_requests (id, owner_id, pickup, dropoff, payload_kg, handling_note, cargo_profile) values
   -- forward along the leg: must match
@@ -110,8 +110,12 @@ select t.assert(t.raises($$insert into public.delivery_requests (pickup, dropoff
 select t.as_user('driver');
 select t.assert(t.raises($$select public.record_handoff('00000000-0000-0000-0000-0000000000b1', 'delivery', 'handoffs/00000000-0000-0000-0000-0000000000b1/delivery-a.jpg')$$, 'pickup_photo_missing'), 'delivery needs a pickup photo first');
 select t.assert(t.raises($$select public.record_handoff('00000000-0000-0000-0000-0000000000b1', 'pickup', '../../etc/passwd')$$, 'bad_photo_key'), 'photo key path is validated');
+select t.assert(t.raises($$select public.record_handoff('00000000-0000-0000-0000-0000000000b1', null, 'handoffs/00000000-0000-0000-0000-0000000000b1/pickup-a.jpg')$$, 'bad_stage'), 'null handoff stage is rejected');
+select t.assert(t.raises($$select public.record_handoff('00000000-0000-0000-0000-0000000000b1', 'pickup', 'handoffs/00000000-0000-0000-0000-0000000000b1/delivery-a.jpg')$$, 'bad_photo_key'), 'photo stage must match its key');
 select public.record_handoff('00000000-0000-0000-0000-0000000000b1', 'pickup', 'handoffs/00000000-0000-0000-0000-0000000000b1/pickup-a.jpg');
+select t.assert(public.record_handoff('00000000-0000-0000-0000-0000000000b1', 'pickup', 'handoffs/00000000-0000-0000-0000-0000000000b1/pickup-a.jpg') = 'accepted_by_both', 'same pickup retry succeeds idempotently');
 select t.assert(public.record_handoff('00000000-0000-0000-0000-0000000000b1', 'delivery', 'handoffs/00000000-0000-0000-0000-0000000000b1/delivery-a.jpg') = 'delivered', 'delivery closes the loop');
+select t.assert(public.record_handoff('00000000-0000-0000-0000-0000000000b1', 'delivery', 'handoffs/00000000-0000-0000-0000-0000000000b1/delivery-a.jpg') = 'delivered', 'same delivery retry succeeds idempotently');
 select t.assert((select earned_usd from public.monthly_savings) > 0 and (select saved_usd from public.monthly_savings) = 0, 'driver ledger credited');
 
 select t.as_user('sender');
@@ -119,7 +123,19 @@ select t.assert((select saved_usd from public.monthly_savings) > 0, 'sender ledg
 select t.as_user('rival');
 select t.assert((select count(*) from public.monthly_savings) = 0, 'rival sees no ledger rows');
 
+select t.as_user('driver');
+select t.assert(t.raises($$select public.record_handoff('00000000-0000-0000-0000-0000000000b1', 'delivery', 'handoffs/00000000-0000-0000-0000-0000000000b1/delivery-retry.jpg')$$, 'handoff_already_recorded'), 'different delivery evidence cannot overwrite completion');
+select t.assert(t.raises($$select public.record_handoff('00000000-0000-0000-0000-0000000000b1', 'pickup', 'handoffs/00000000-0000-0000-0000-0000000000b1/pickup-retry.jpg')$$, 'handoff_already_recorded'), 'different pickup evidence cannot overwrite completion');
+select t.assert((select handoff_pickup_key = 'handoffs/00000000-0000-0000-0000-0000000000b1/pickup-a.jpg'
+                    and handoff_dropoff_key = 'handoffs/00000000-0000-0000-0000-0000000000b1/delivery-a.jpg'
+                    and handshake_status = 'delivered'
+                from public.delivery_requests where id = '00000000-0000-0000-0000-0000000000b1'),
+                'rejected retries preserve handoff evidence and delivered state');
+
 reset role;
+select t.assert((select count(*) from public.savings_ledger where request_id = '00000000-0000-0000-0000-0000000000b1') = 2,
+                'rejected retries leave exactly two party credits');
+update public.return_legs set depart_at = now() - interval '1 day' where id = '00000000-0000-0000-0000-0000000000a1';
 
 -- 6. Nightly jobs (the Lambda's service_role entry points) ---------------------------------------
 insert into public.return_legs (id, owner_id, route, max_detour_meters, capacity_kg, cargo_profile, depart_at) values
@@ -196,5 +212,67 @@ select t.assert((select count(*) from public.network_impact where businesses = 3
 select t.assert(t.raises($$select * from public.ledger_rollups$$, 'permission denied'), 'anonymous visitors cannot read per-business rollups');
 
 reset role;
+
+-- 7. Sequential reservation boundaries; these fixtures must not affect nightly counts above.
+begin;
+insert into public.delivery_requests (id, owner_id, pickup, dropoff, payload_kg, handling_note, cargo_profile)
+select s.id::uuid, r.owner_id,
+       case when s.kind = 'outside' then 'SRID=4326;POINT(-123.680 45.5055)'::geography else r.pickup end,
+       r.dropoff, s.payload_kg, s.kind,
+       case when s.kind = 'odour' then '[0,0.6,0.6,0.4,0.6,0,0.6,0.8]'::vector else r.cargo_profile end
+from public.delivery_requests r
+cross join (values
+  ('00000000-0000-0000-0000-0000000000d1', 82.0, 'exact capacity'),
+  ('00000000-0000-0000-0000-0000000000d2', 82.1, 'over capacity'),
+  ('00000000-0000-0000-0000-0000000000d3', 0.1, 'stale candidate'),
+  ('00000000-0000-0000-0000-0000000000d4', 1.0, 'odour'),
+  ('00000000-0000-0000-0000-0000000000d5', 1.0, 'outside')
+) s(id, payload_kg, kind)
+where r.id = '00000000-0000-0000-0000-0000000000c1';
+
+select t.as_user('sender');
+select t.assert(t.raises($$select private.reserve_loop('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000a2', 'sender')$$, 'permission denied'), 'clients cannot invoke the internal reservation helper');
+reset role;
+update public.return_legs set depart_at = now() - interval '1 minute' where id = '00000000-0000-0000-0000-0000000000a2';
+select t.as_user('sender');
+select t.assert((select count(*) from public.find_matches_for_request('00000000-0000-0000-0000-0000000000d1')) = 0, 'departed leg is hidden even before nightly retirement');
+select t.assert(t.raises($$select public.propose_loop('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000a2')$$, 'leg_not_compatible'), 'departed leg cannot be booked');
+reset role;
+update public.return_legs set depart_at = now() + interval '1 day' where id = '00000000-0000-0000-0000-0000000000a2';
+select t.as_user('sender');
+select t.assert((select count(*) from public.find_matches_for_request('00000000-0000-0000-0000-0000000000d1')) = 1, 'exactly the remaining 82 kg matches');
+select t.assert((select count(*) from public.find_matches_for_request('00000000-0000-0000-0000-0000000000d2')) = 0, '0.1 kg above remaining capacity is rejected');
+select t.assert((select count(*) from public.find_matches_for_request('00000000-0000-0000-0000-0000000000d3')) = 1, 'small request is initially feasible');
+select t.assert((select count(*) from public.find_matches_for_request('00000000-0000-0000-0000-0000000000d4')) = 0, 'van-compatible odour cargo conflicts with an already pooled absorbing cargo');
+select t.assert((select count(*) from public.find_matches_for_request('00000000-0000-0000-0000-0000000000d5')) = 0, 'pickup outside the route corridor is rejected');
+select public.propose_loop('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000a2');
+select t.assert((select count(*) from public.find_matches_for_request('00000000-0000-0000-0000-0000000000d3')) = 0, 'proposal reserves all remaining capacity');
+select t.assert(t.raises($$select public.propose_loop('00000000-0000-0000-0000-0000000000d3', '00000000-0000-0000-0000-0000000000a2')$$, 'leg_not_compatible'), 'stale match cannot be proposed after capacity is reserved');
+select t.assert((select matched_leg_id is null and handshake_status = 'pending'
+                from public.delivery_requests where id = '00000000-0000-0000-0000-0000000000d3'),
+                'rejected stale proposal leaves the request unchanged');
+reset role;
+rollback;
+
+-- 8. Research evidence is owner-only and cannot rewrite the original hypothesis/gate.
+begin;
+select t.as_user('sender');
+insert into public.validation_experiments (hypothesis, metric, kind, min_sample, target_rate)
+values ('Validation test', 'Verified recurring problem / eligible businesses in one week', 'interviews', 10, 50);
+select t.assert((select count(*) from public.validation_experiments) = 1, 'researcher sees own experiment');
+select t.assert(t.raises($$update public.validation_experiments set target_rate = 0$$, 'permission denied'), 'experiment gate cannot be rewritten');
+select t.assert(t.raises($$update public.validation_experiments set successes = 2, observations = 1, evidence_note = 'test reference'$$, 'violates check'), 'successes cannot exceed observations');
+select t.assert(t.raises($$update public.validation_experiments set observations = 10, successes = 5$$, 'violates check'), 'observations require a source reference');
+update public.validation_experiments set observations = 10, successes = 5, evidence_note = 'ANONYMOUS-TEST-01', evidence_level = 2, decision = 'continue';
+select t.assert((select observations = 10 and successes = 5 from public.validation_experiments), 'valid research evidence persists');
+select t.as_user('rival');
+select t.assert((select count(*) from public.validation_experiments) = 0, 'other accounts cannot read research evidence');
+with changed as (update public.validation_experiments set decision = 'stop' returning id)
+select t.assert(count(*) = 0, 'other accounts cannot modify research decisions') from changed;
+select t.as_user(null);
+select t.assert(t.raises($$select * from public.validation_experiments$$, 'permission denied'), 'anonymous research access is blocked');
+reset role;
+rollback;
+
 drop schema t cascade;
 select 'ALL SQL TESTS PASSED' as result;

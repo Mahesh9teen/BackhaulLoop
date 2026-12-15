@@ -19,7 +19,9 @@ This is a technical prototype, not a validated business or a proven emissions-re
 
 Use the [customer interview guide and pilot protocol](docs/VALIDATION.md) to collect evidence before making impact or demand claims. Accounts and real deliveries require a configured backend; passing the simulator tests does not establish that the deployed account-to-handoff workflow works.
 
-The linked preview now has a connected backend and private S3 photo storage. A synthetic live smoke test passed sign-up/sign-in, profile isolation, matching, mutual acceptance/address privacy, pickup and delivery photo uploads, delivery completion and separate positive ledger credits. Anonymous photo reads and unapproved browser upload origins were denied. Local lint, types, 89 unit tests, configured coverage, production build and real SQL integration tests also passed. See the [technical verification record](docs/VALIDATION.md#technical-verification-record) for scope and remaining checks. Production, Amazon Translate permissions and the nightly Lambda were not deployed or verified in this work. Labelled synthetic accounts, records and two tiny test images remain in preview; S3 can incur AWS charges.
+The guide also includes falsifiable experiment gates, an evidence register, fair alternative comparisons, pricing/contribution break-even rules, funnel uncertainty and stop rules. Its advanced technical matrix separates sequential SQL regression evidence from still-unverified concurrency, scheduling and recovery behaviour. These are validation methods, not fabricated customer results.
+
+The linked preview has a connected backend and private S3 photo storage. A synthetic live smoke test passed sign-up/sign-in, profile isolation, matching, mutual acceptance/address privacy, pickup and delivery photo uploads, delivery completion and separate positive ledger credits. Anonymous photo reads and unapproved browser upload origins were denied. Local lint, types, 103 unit tests, configured coverage, production build and real SQL integration tests also passed. See the [technical verification record](docs/VALIDATION.md#technical-verification-record) for scope and remaining checks. Production, Amazon Translate permissions and the nightly Lambda were not deployed or verified in this work. Labelled synthetic accounts, records and test images remain in preview; S3 can incur AWS charges.
 
 ## What it does
 
@@ -38,8 +40,23 @@ The linked preview now has a connected backend and private S3 photo storage. A s
 | `/dashboard` | Overview: metric selector, area/bar/donut charts, recent loops, filterable loops table, safety guardrails, live system status | none |
 | `/dashboard/simulator` | The live simulator and blind-privacy handshake | none |
 | `/dashboard/studio` | **Route studio**: a Figma-style pan/zoom canvas to draw a return route and drop pickup/drop-off pins, with a live corridor check | none |
+| `/dashboard/planner` | **Feasibility planner**: estimated pickup/delivery timing, waiting/handling costs and sender/driver/platform net value | none |
+| `/dashboard/operations` | **Operations**: 30-second database snapshots, handoff milestones, active/completed filters and overdue exceptions | required |
+| `/dashboard/validation` | **Problem validation**: private interview/pilot/repeat-use experiments, frozen gates, evidence strength and uncertainty | required |
 | `/dashboard/fleet` · `routes` · `deliveries` · `loops` · `ledger` | The real producer workflow (same Better Auth + RLS calls as before) | required |
 | `/account` | Split-screen sign-in / sign-up | none |
+
+### Advanced workspace
+
+- **Plan before booking.** Enter local pickup windows, deadline, road distances, average speed, handling time and incremental costs. The planner includes early-arrival waiting and handling at both stops, and rejects missed windows or non-positive participant benefit. Platform contribution may break even but cannot be negative for a feasible result. Inputs are illustrative until replaced; this is not live traffic, a cargo certification or server-enforced scheduling.
+- **Monitor deliveries.** Set an optional agreed deadline when posting a delivery. Operations shows the latest 200 rows visible under RLS, refreshes every 30 seconds, and marks overdue and late-completed work separately. A failed refresh reports an error and labels the previous snapshot stale. Locked driver proposals remain in My loops; Operations does not bypass address privacy or track GPS.
+- **Record business evidence.** Create an experiment with a hypothesis/segment, metric/window, research stage, minimum sample and target rate. These fields are frozen by database column grants. Save aggregate counts, evidence strength, an anonymised source reference and a manual decision. Insufficient samples or evidence weaker than verified records remain inconclusive. Wilson intervals are exploratory and assume approximately independent observations; the app does not infer market fit. Latest 100 experiments are shown, private to the account, not shared with a team. Counts/notes are editable snapshots, not an immutable research audit log; keep underlying consented records privately.
+- **Book reliably.** The new migration routes interactive and nightly reservations through one transaction-locked helper, rechecks capacity/cargo/departure and prevents a second proposal replacing an existing reservation. The pilot uses a single advisory booking lock, trading throughput for simple correctness; high-volume use needs separate performance testing.
+- **Retry handoffs safely.** Replaying `record_handoff` with the same request, stage and photo key returns the existing status without additional credits. Different evidence for an already recorded stage fails with `handoff_already_recorded`; null/unknown stages fail with `bad_stage`, and stage/key mismatches with `bad_photo_key`. My loops retains an uploaded key in the current tab if confirmation fails and offers a confirmation retry without another upload. Reloading the tab loses that pending retry state. Object existence/content still requires separate verification.
+
+These features require the new, additive migration `20261215000001_operations_and_reliability.sql` on the target backend. Never edit earlier applied migrations. Deploy to preview and verify there before approving a production rollout; a web rollback does not undo the database migration.
+
+The migration is now applied in preview. Synthetic SDK/browser checks passed research persistence/isolation, overdue operations and refresh recovery, expired departures, actual uploads, idempotent handoffs and exactly one ledger credit per participant. The [verification record](docs/VALIDATION.md#advanced-workspace-implementation) distinguishes these checks from still-unverified real-world operations. No production rollout was performed.
 
 ## Design system
 
@@ -111,9 +128,9 @@ Amplify's **local backend image does not include PostGIS**. Migration `…0001_p
 
 | Command | What it checks |
 |---|---|
-| `npm test` | 89 unit tests: geometry, directional corridors, cargo safety, pricing, matcher, privacy rules, validation, chart math, fuzzy search, table filtering and sorting, the canvas view maths (zoom, pan, pinch, hit-testing, undo/redo), the nightly job's error handling |
+| `npm test` | 103 unit tests: geometry, directional corridors, cargo safety, pricing, matcher, privacy rules, validation, chart math, fuzzy search, table filtering/sorting, canvas view maths, nightly error handling, feasibility timing/economics, operational exceptions and evidence uncertainty |
 | `npm run test:coverage` | enforces ≥80% aggregate statements, branches, functions and lines for the configured library scope (the matching engine is ~97% statements) |
-| `npm run test:sql` | applies the **real migrations** to a throwaway Postgres 17 with PostGIS + pgvector (Docker) and asserts matching, backtracking rejection, cargo blocking, the full handshake, RLS for rivals/anon, forgery protection, and the nightly functions (service-role only, idempotent, privacy threshold) |
+| `npm run test:sql` | applies the **real migrations** to a uniquely named throwaway Postgres 17 with PostGIS + pgvector (Docker), checks capacity/cargo/direction/departure, handshake/RLS/ledger, idempotent handoffs, private research records and nightly jobs, then observes lock contention in separate database sessions for capacity, same-request and interactive-vs-nightly booking races |
 | `npm run smoke:local` | against `aws amplifygen3 local run`: real Better Auth + owner-only RLS |
 | `npm run lint` · `npm run typecheck` · `npm run build` | static checks and production build |
 

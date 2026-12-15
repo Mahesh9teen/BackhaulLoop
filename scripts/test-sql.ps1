@@ -2,13 +2,11 @@
 # Needs Docker. Usage: pwsh scripts/test-sql.ps1
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
-$name = "bhl-sql-test"
+$name = "bhl-sql-test-" + [guid]::NewGuid().ToString("N").Substring(0, 12)
 $pw = "pw"
 
-$ErrorActionPreference = "Continue"
-docker rm -f $name 2>&1 | Out-Null
-$ErrorActionPreference = "Stop"
 docker run -d --name $name -e POSTGRES_PASSWORD=$pw pgvector/pgvector:pg17 | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "Could not start disposable SQL test container" }
 try {
   Write-Host "Starting Postgres and installing PostGIS..."
   docker exec $name bash -c "apt-get update -qq && apt-get install -y -qq postgresql-17-postgis-3 >/dev/null" | Out-Null
@@ -31,6 +29,8 @@ try {
   Run-Sql (Join-Path $root "tests/sql/00_amplify_shim.sql")
   Get-ChildItem (Join-Path $root "migrations") -Filter *.sql | Sort-Object Name | ForEach-Object { Run-Sql $_.FullName }
   Run-Sql (Join-Path $root "tests/sql/rls_and_matching.test.sql")
+  Run-Sql (Join-Path $root "tests/sql/booking_races.sql")
+  & (Join-Path $PSScriptRoot "test-booking-races.ps1") -Container $name
 } finally {
   docker rm -f $name | Out-Null
 }

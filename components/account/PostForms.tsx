@@ -111,6 +111,7 @@ export function PostRequest({ onPosted }: { onPosted: () => void }) {
         payload_kg: Number(f.get("payload")),
         handling_note: note.trim(),
         cargo_profile: vectorLiteral(CARGO_PRESETS[cargo].profile),
+        ...(f.get("due") ? { delivery_due_at: new Date(String(f.get("due"))).toISOString() } : {}),
       }),
     );
   }
@@ -130,6 +131,11 @@ export function PostRequest({ onPosted }: { onPosted: () => void }) {
           <label htmlFor="payload">Payload (kg)</label>
           <input id="payload" name="payload" type="number" min={0.5} max={2000} step={0.5} defaultValue={15} required />
         </div>
+      </div>
+      <div className="field">
+        <label htmlFor="due">Agreed delivery deadline (optional, local time)</label>
+        <input id="due" name="due" type="datetime-local" />
+        <span className="muted small">Used by Operations to flag overdue deliveries. Confirm scheduling with your driver; matching does not guarantee arrival time.</span>
       </div>
       <div className="field">
         <label htmlFor="note">Handling note (translated for the driver)</label>

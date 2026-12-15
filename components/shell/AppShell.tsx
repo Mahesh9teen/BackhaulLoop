@@ -3,6 +3,9 @@
 import { AnimatePresence, motion, type PanInfo } from "framer-motion";
 import {
   ArrowUpRight,
+  Activity,
+  Calculator,
+  ClipboardCheck,
   ChevronsUpDown,
   Command as CommandIcon,
   Home,
@@ -53,12 +56,15 @@ const WORKSPACE: NavItem[] = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/dashboard/simulator", label: "Live simulator", icon: Radar, badge: "Live" },
   { href: "/dashboard/studio", label: "Route studio", icon: PenTool, badge: "New" },
+  { href: "/dashboard/planner", label: "Feasibility planner", icon: Calculator },
+  { href: "/dashboard/validation", label: "Problem validation", icon: ClipboardCheck },
 ];
 const FLEET: NavItem[] = [
   { href: "/dashboard/fleet", label: "Fleet DNA", icon: Truck },
   { href: "/dashboard/routes", label: "Return trips", icon: Route },
   { href: "/dashboard/deliveries", label: "Deliveries", icon: PackagePlus },
   { href: "/dashboard/loops", label: "My loops", icon: Repeat2 },
+  { href: "/dashboard/operations", label: "Operations", icon: Activity },
   { href: "/dashboard/ledger", label: "Savings ledger", icon: PiggyBank },
 ];
 const ALL = [...WORKSPACE, ...FLEET];

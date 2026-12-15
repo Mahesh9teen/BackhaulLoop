@@ -3,6 +3,9 @@
 import { AnimatePresence, motion } from "framer-motion";
 import {
   CornerDownLeft,
+  Activity,
+  Calculator,
+  ClipboardCheck,
   Home,
   LayoutDashboard,
   Link2,
@@ -42,6 +45,9 @@ const NAV = [
   nav("Overview", "/dashboard", LayoutDashboard, ["dashboard", "stats", "charts"]),
   nav("Live simulator", "/dashboard/simulator", Radar, ["demo", "match", "map"]),
   nav("Route studio", "/dashboard/studio", PenTool, ["canvas", "draw", "pin", "figma", "pan", "zoom"]),
+  nav("Feasibility planner", "/dashboard/planner", Calculator, ["schedule", "timing", "cost", "profit"]),
+  nav("Problem validation", "/dashboard/validation", ClipboardCheck, ["interviews", "research", "pilot", "evidence"]),
+  nav("Operations", "/dashboard/operations", Activity, ["deliveries", "status", "overdue", "tracking"]),
   nav("Fleet DNA", "/dashboard/fleet", Truck, ["vehicle", "profile", "van"]),
   nav("Return trips", "/dashboard/routes", Route, ["route", "empty", "post"]),
   nav("Deliveries", "/dashboard/deliveries", PackagePlus, ["request", "send", "post"]),

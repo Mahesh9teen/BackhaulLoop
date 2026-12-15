@@ -63,6 +63,7 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
   const [translated, setTranslated] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [pendingHandoffs, setPendingHandoffs] = useState<Record<string, { stage: "pickup" | "delivery"; key: string }>>({});
 
   const load = useCallback(async () => {
     try {
@@ -72,6 +73,8 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
         backend().rpc("request_board"),
       ]);
       if (r.error) throw r.error;
+      if (i.error) throw i.error;
+      if (b.error) throw b.error;
       setRows((r.data ?? []) as RequestRow[]);
       setIncoming((i.data ?? []) as Incoming[]);
       setBoard((b.data ?? []) as BoardRow[]);
@@ -145,6 +148,30 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
     }
   }
 
+  async function saveHandoff(id: string, stage: "pickup" | "delivery", key: string) {
+    const { error: err } = await backend().rpc("record_handoff", { p_request_id: id, p_stage: stage, p_photo_key: key });
+    if (err) throw err;
+    setPendingHandoffs((current) => {
+      const next = { ...current };
+      delete next[id];
+      return next;
+    });
+    toast({ tone: "success", title: stage === "delivery" ? "Delivered" : "Pickup photo stored", description: stage === "delivery" ? "Both ledgers were credited exactly once." : "Saved to Amazon S3." });
+    await load();
+  }
+
+  async function retryHandoff(id: string) {
+    const pending = pendingHandoffs[id];
+    if (!pending) return;
+    setBusy(`photo-${id}`);
+    setError(null);
+    try {
+      await saveHandoff(id, pending.stage, pending.key);
+    } catch (err) {
+      fail("Couldn't confirm the handoff", err);
+    } finally { setBusy(null); }
+  }
+
   async function uploadPhoto(r: RequestRow, stage: "pickup" | "delivery", file: File | undefined) {
     if (!file) return;
     setBusy(`photo-${r.id}`);
@@ -162,15 +189,24 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
       if (!presign.ok || !p.uploadUrl || !p.key) throw new Error(p.error ?? "Could not prepare the upload");
       const put = await fetch(p.uploadUrl, { method: "PUT", headers: { "content-type": file.type }, body: file });
       if (!put.ok) throw new Error("The photo upload to Amazon S3 failed");
-      const { error: err } = await backend().rpc("record_handoff", { p_request_id: r.id, p_stage: stage, p_photo_key: p.key });
-      if (err) throw err;
-      toast({ tone: "success", title: stage === "delivery" ? "Delivered" : "Pickup photo stored", description: stage === "delivery" ? "Both ledgers were credited." : "Saved to Amazon S3." });
-      await load();
+      const photoKey = p.key;
+      setPendingHandoffs((current) => ({ ...current, [r.id]: { stage, key: photoKey } }));
+      await saveHandoff(r.id, stage, photoKey);
     } catch (err) {
       fail("Photo upload failed", err);
     } finally {
       setBusy(null);
     }
+  }
+
+  function handoffControls(r: RequestRow) {
+    if (pendingHandoffs[r.id]) return (
+      <div className="callout small">
+        Photo uploaded; database confirmation may not have reached this tab. Retry with the same photo key without another upload. Keep this tab open until confirmed.
+        <div className="btn-row"><button type="button" className="btn small primary" disabled={!!busy} onClick={() => retryHandoff(r.id)}>Retry handoff confirmation</button></div>
+      </div>
+    );
+    return r.handshake_status === "accepted_by_both" && <PhotoPicker r={r} stage={r.handoff_pickup_key ? "delivery" : "pickup"} busy={!!busy} onPick={uploadPhoto} />;
   }
 
   const mineAll = useMemo(() => rows.filter((r) => r.owner_id === userId), [rows, userId]);
@@ -250,7 +286,7 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
               </div>
             ))}
             {candidates[r.id]?.length === 0 && <p className="muted small">No safe, forward-only corridor right now.</p>}
-            {r.handshake_status === "accepted_by_both" && <PhotoPicker r={r} stage={r.handoff_pickup_key ? "delivery" : "pickup"} busy={busy === `photo-${r.id}`} onPick={uploadPhoto} />}
+            {handoffControls(r)}
           </motion.div>
         ))}
         </AnimatePresence>
@@ -272,7 +308,7 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
             <div className="btn-row" style={{ marginTop: 6 }}>
               <button className="btn small ghost" disabled={busy === `tr-${r.id}`} onClick={() => translate(r)}>Translate to my language</button>
             </div>
-            {r.handshake_status === "accepted_by_both" && <PhotoPicker r={r} stage={r.handoff_pickup_key ? "delivery" : "pickup"} busy={busy === `photo-${r.id}`} onPick={uploadPhoto} />}
+            {handoffControls(r)}
           </div>
         ))}
       </div>
