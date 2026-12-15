@@ -55,7 +55,7 @@ export function CommandPalette() {
   const { open, setOpen, commands: registered } = useCommandPalette();
   const router = useRouter();
   const { toast } = useToast();
-  const [theme, setTheme] = useStoredState("bhl-theme", "light");
+  const [theme, setTheme] = useStoredState("bhl-theme", "dark");
   const [sidebar, setSidebar] = useStoredState("bhl-sidebar", "expanded");
 
   const [query, setQuery] = useState("");

@@ -1,4 +1,4 @@
-/* Design tokens. Light is the default look; [data-theme="dark"] is the optional dark variant (the dark values live in :root). */
+/* Design tokens. Dark is the default look; [data-theme="light"] opts into the light variant. */
 :root {
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -31,54 +31,55 @@
   --t-body: 0.9375rem;
   --t-support: 0.8125rem;
 
-  /* Dark (default): deep navy surfaces, white text, teal accent */
+  /* Dark (default): charcoal surfaces, bright text, violet accent */
   color-scheme: dark;
-  --bg: #071022;
-  --bg-2: #0a1530;
-  --surface: rgba(150, 178, 235, 0.045);
-  --surface-2: rgba(150, 178, 235, 0.08);
-  --surface-solid: #0e1a36;
-  --surface-hover: rgba(150, 178, 235, 0.11);
-  --glass: rgba(12, 24, 52, 0.7);
-  --border: rgba(150, 178, 235, 0.13);
-  --border-strong: rgba(150, 178, 235, 0.24);
-  --text: #f1f5ff;
-  --text-2: #aab8d6;
-  --text-3: #7487ab;
-  --brand: #2dd4bf;
-  --brand-2: #5eead4;
-  --brand-strong: #14b8a6;
-  --brand-contrast: #04201f;
-  --brand-soft: rgba(45, 212, 191, 0.13);
-  --accent: #7c9cff;
-  --accent-soft: rgba(124, 156, 255, 0.15);
+  --bg: #24262a;
+  --bg-2: #25272b;
+  --surface: #191a1e;
+  --surface-2: #2b2d32;
+  --surface-solid: #17191d;
+  --surface-hover: #32343a;
+  --glass: rgba(23, 25, 29, 0.92);
+  --border: #303238;
+  --border-strong: #44464d;
+  --text: #f4f4f5;
+  --text-2: #a3a3aa;
+  --text-3: #777980;
+  --brand: #a855f7;
+  --brand-2: #c084fc;
+  --brand-strong: #9333ea;
+  --brand-contrast: #ffffff;
+  --brand-soft: rgba(168, 85, 247, 0.14);
+  --accent: #c084fc;
+  --accent-soft: rgba(192, 132, 252, 0.15);
   --danger: #fb7185;
   --danger-soft: rgba(251, 113, 133, 0.13);
   --warn: #fbbf24;
   --warn-soft: rgba(251, 191, 36, 0.13);
   --info: #60a5fa;
   --info-soft: rgba(96, 165, 250, 0.13);
-  --shadow-sm: 0 1px 2px rgba(2, 8, 24, 0.45);
-  --shadow-md: 0 8px 24px rgba(2, 8, 24, 0.38), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
-  --shadow-lg: 0 24px 60px rgba(2, 8, 24, 0.55), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
-  --ring: 0 0 0 3px rgba(45, 212, 191, 0.38);
-  --grad-brand: linear-gradient(#14b8a6, #14b8a6);
-  --grad-text: linear-gradient(120deg, #ffffff 10%, #bfdbfe 100%);
-  --navy: #1e3a8a;
+  --success-soft: rgba(74, 222, 128, 0.13);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.28), 0 1px 0 rgba(255, 255, 255, 0.03) inset;
+  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+  --ring: 0 0 0 3px rgba(168, 85, 247, 0.38);
+  --grad-brand: linear-gradient(#a855f7, #a855f7);
+  --grad-text: linear-gradient(120deg, #ffffff 10%, #e9d5ff 100%);
+  --navy: #312e81;
   --blue: #60a5fa;
   --success: #4ade80;
-  --map-bg: #091329;
+  --map-bg: #202126;
   --map-grid: rgba(255, 255, 255, 0.045);
-  --map-zone-fill: rgba(94, 234, 212, 0.07);
-  --map-zone-stroke: rgba(94, 234, 212, 0.35);
-  --map-label: #7f90b3;
-  --map-halo: #091329;
+  --map-zone-fill: rgba(192, 132, 252, 0.07);
+  --map-zone-stroke: rgba(192, 132, 252, 0.35);
+  --map-label: #a3a3aa;
+  --map-halo: #202126;
   --leg-empty: #fb7185;
-  --leg-pooled: #2dd4bf;
-  --chart-1: #2dd4bf;
-  --chart-2: #7c9cff;
+  --leg-pooled: #4ade80;
+  --chart-1: #a855f7;
+  --chart-2: #c084fc;
   --chart-3: #38bdf8;
-  --chart-4: #fbbf24;
+  --chart-4: #4ade80;
 }
 
 [data-theme="light"] {
@@ -103,6 +104,7 @@
   --navy: #172554;
   --blue: #2563eb;
   --success: #16a34a;
+  --success-soft: rgba(22, 163, 74, 0.1);
   --accent: #2563eb;
   --accent-soft: rgba(37, 99, 235, 0.1);
   --danger: #dc2626;

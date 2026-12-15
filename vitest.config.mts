@@ -9,6 +9,7 @@ export default defineConfig({
       provider: "v8",
       include: ["lib/**/*.ts"],
       exclude: ["lib/types.ts", "lib/backend.ts", "lib/s3.ts", "lib/translate.ts"],
+      thresholds: { statements: 80, branches: 80, functions: 80, lines: 80 },
     },
   },
 });

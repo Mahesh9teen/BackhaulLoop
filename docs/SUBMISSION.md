@@ -38,7 +38,7 @@ These are claims in the project brief that turned out to be wrong or incomplete 
 |---|---|
 | Technical innovation | PostGIS directional corridors + pgvector cargo safety + RLS blind privacy in **one** Postgres; Translate + S3 around it |
 | Craft & execution | Zero-login simulator, graceful fallbacks (API, Translate, S3, no backend), typed code, 89 unit tests + SQL behaviour tests + local-backend smoke test, CI, clean README |
-| Usefulness & impact | Named users (micro-bakeries, florists, roasters…), measured $ / km / CO₂ per loop |
+| Usefulness & impact | Named target users (micro-bakeries, florists, roasters) and modelled $ / km / CO₂ per seeded loop; customer demand and real impact remain unvalidated ([protocol](VALIDATION.md)) |
 | Creativity & storytelling | Problem-first video script and an article with real "aha" moments |
 
 ## Optional upgrades if time allows

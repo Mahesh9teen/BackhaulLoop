@@ -17,14 +17,14 @@ export const metadata: Metadata = {
     "Match an empty delivery van's return trip with another local small business's waiting delivery along the exact same road, with automated cargo-safety and blind competitor privacy.",
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#f8fafc" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#17191d" };
 
-// Runs before paint so the saved theme never flashes. Light is the default.
-const THEME_SCRIPT = `try{var t=localStorage.getItem('bhl-theme');document.documentElement.dataset.theme=t==='dark'?'dark':'light'}catch(e){document.documentElement.dataset.theme='light'}`;
+// Runs before paint so the saved theme never flashes. Dark is the default.
+const THEME_SCRIPT = `try{var t=localStorage.getItem('bhl-theme');document.documentElement.dataset.theme=t==='light'?'light':'dark'}catch(e){document.documentElement.dataset.theme='dark'}`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" data-theme="light" className={`${GeistSans.variable} ${GeistMono.variable}`} suppressHydrationWarning>
+    <html lang="en" data-theme="dark" className={`${GeistSans.variable} ${GeistMono.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>

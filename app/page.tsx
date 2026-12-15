@@ -83,22 +83,22 @@ export default function Home() {
           <div className="container">
             <Reveal className="l-head">
               <span className="eyebrow"><Sparkles size={14} /> The problem</span>
-              <h2>Small producers lose the margin on the road home.</h2>
-              <p>Vans leave full and come back empty, or the order goes to a courier app that stacks crates and sees your customer list.</p>
+              <h2>Could the road home carry more value?</h2>
+              <p>We are testing whether nearby producers can share spare van capacity without compromising handling needs or address privacy. Customer demand and real-world savings are not yet validated.</p>
             </Reveal>
             <div className="problem-grid">
               <Reveal delay={0}>
                 <div className="card glass hover" data-spotlight>
-                  <div className="big-stat text-brand">25–40%</div>
-                  <h3>of margin lost</h3>
-                  <p className="muted small" style={{ margin: 0 }}>to empty return trips and under-filled vans for small producers.</p>
+                  <div className="big-stat text-brand"><Truck size={40} aria-hidden="true" /></div>
+                  <h3>Empty return capacity</h3>
+                  <p className="muted small" style={{ margin: 0 }}>Our hypothesis: some producers have unused capacity on trips they already drive. A local pilot will measure how often routes and schedules align.</p>
                 </div>
               </Reveal>
               <Reveal delay={0.08}>
                 <div className="card glass hover" data-spotlight>
-                  <div className="big-stat" style={{ color: "var(--danger)" }}>~30%</div>
-                  <h3>courier commission</h3>
-                  <p className="muted small" style={{ margin: 0 }}>handed to delivery apps that crush delicate goods and leak customer lists.</p>
+                  <div className="big-stat" style={{ color: "var(--danger)" }}><Wallet size={40} aria-hidden="true" /></div>
+                  <h3>Delivery trade-offs</h3>
+                  <p className="muted small" style={{ margin: 0 }}>Cost, handling requirements and address access may influence delivery choices. The simulator uses illustrative pricing, not measured customer savings.</p>
                 </div>
               </Reveal>
               <Reveal delay={0.16}>

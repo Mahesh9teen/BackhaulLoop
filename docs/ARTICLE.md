@@ -10,7 +10,9 @@ You can try it without an account at `<live URL>`: five pre-seeded neighbourhood
 
 ## 2. Why it matters
 
-Urban farms, sourdough micro-bakeries, florists, coffee roasters and creameries drive a van out full and home empty. Small producers can lose 25–40% of their margin to that empty mile, or they hand about 30% of every order to a courier app that stacks crates, crushes delicate goods and sees their customer list. My user is the baker who delivers 20 loaves to cafés at 6 a.m. and drives back with nothing, while a florist two streets away pays for a courier to move wedding bouquets in the same direction.
+The hypothesis is that some urban farms, micro-bakeries, florists, coffee roasters and creameries have spare capacity on return trips, while nearby businesses need deliveries. For example, a baker might drive home after delivering to cafés while a nearby florist needs a delivery in the same direction. This is an illustrative customer scenario, not an interview finding. We have not yet measured empty-trip frequency, courier costs, willingness to pay or net savings in a customer pilot.
+
+The simulator demonstrates the proposed mechanism, not commercial demand or measured environmental impact. Its prices and emissions use fixed assumptions; the 30% commission in its pricing model is not a market statistic. The [validation protocol](VALIDATION.md) defines interviews, real-route measurements and a small pilot to test the hypothesis.
 
 Two things make naive matching dangerous, and they shaped the design. **Cargo safety**: bread must not ride beside compost, and florals can't go in an unrefrigerated van. **Competitor privacy**: the baker and the café next door may be rivals, so nobody should see anyone's exact addresses until both sides agree.
 

@@ -10,7 +10,7 @@ import { RouteProgress } from "./RouteProgress";
 
 /** Applies the stored theme to <html>. Lives here so every page (and the palette) shares one source of truth. */
 function ThemeSync() {
-  const [theme] = useStoredState("bhl-theme", "light");
+  const [theme] = useStoredState("bhl-theme", "dark");
   useEffect(() => {
     document.documentElement.dataset.theme = theme === "dark" ? "dark" : "light";
   }, [theme]);

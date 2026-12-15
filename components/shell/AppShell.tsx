@@ -126,9 +126,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { toast } = useToast();
   const { setOpen: openPalette } = useCommandPalette();
   const [collapsedValue, setCollapsed] = useStoredState("bhl-sidebar", "expanded");
-  const [theme, setTheme] = useStoredState("bhl-theme", "light");
+  const [theme, setTheme] = useStoredState("bhl-theme", "dark");
   const collapsed = collapsedValue === "collapsed";
-  const isMobile = useMediaQuery("(max-width: 960px)");
+  const isMobile = useMediaQuery(pathname === "/dashboard" ? "(max-width: 760px)" : "(max-width: 960px)");
   const [drawer, setDrawer] = useState(false);
   const [confirmOut, setConfirmOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -188,7 +188,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       ];
 
   return (
-    <div className="shell" data-collapsed={collapsed}>
+    <div className="shell" data-collapsed={collapsed} data-overview={pathname === "/dashboard" ? "true" : undefined}>
       {!isMobile && (
         <aside className="sidebar" aria-label="Primary">
           <Logo href="/" className="sb-brand" />

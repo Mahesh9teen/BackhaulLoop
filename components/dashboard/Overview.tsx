@@ -9,11 +9,8 @@ import {
   ChevronRight,
   Copy,
   Download,
-  Gauge,
-  Leaf,
   ListFilter,
   LogIn,
-  PiggyBank,
   Play,
   Radar,
   Repeat2,
@@ -30,7 +27,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { AreaChart, BarChart } from "@/components/charts/Charts";
 import { Donut } from "@/components/charts/Donut";
-import { Kpi } from "@/components/dashboard/Kpi";
 import { REASON_TEXT } from "@/components/reasons";
 import { useAccount } from "@/components/shell/AccountProvider";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -62,6 +58,7 @@ const SORTS: Array<{ key: SortKey; label: string; defaultDir: "asc" | "desc" }> 
   { key: "addedKm", label: "Detour", defaultDir: "asc" },
   { key: "safety", label: "Cargo safety", defaultDir: "asc" },
 ];
+const METRIC_TABS: MetricKey[] = ["saved", "km", "co2", "loops"];
 
 function SortTh({ sortKey, children, f, onSort, numeric = true }: { sortKey: SortKey; children: string; f: LoopFilter; onSort: (k: SortKey) => void; numeric?: boolean }) {
   const active = f.sort === sortKey;
@@ -112,8 +109,8 @@ export function Overview() {
     const cum = cumulative(ordered.map(METRICS[metric].pick));
     return ordered.map((l, i) => ({ label: departOf(l.legId).replace(/^\w+\s/, ""), value: Number(cum[i].toFixed(2)) }));
   }, [ordered, metric]);
-  const sparkSaved = useMemo(() => cumulative(ordered.map(METRICS.saved.pick)), [ordered]);
   const barData = result.loops.map((l) => ({ label: `${l.zoneFrom.replace("Zone ", "")}→${l.zoneTo.replace("Zone ", "")}`, a: l.pricing.courierQuote, b: l.pricing.loopPrice }));
+  const metricTotal = areaData[areaData.length - 1]?.value ?? 0;
   const stillEmpty = Math.max(0, baselineKm - result.totals.emptyKmCut);
   const myTotals = ledger.reduce((s, r) => ({ saved: s.saved + Number(r.saved_usd), earned: s.earned + Number(r.earned_usd), loops: s.loops + r.loops }), { saved: 0, earned: 0, loops: 0 });
 
@@ -166,55 +163,101 @@ export function Overview() {
   };
 
   return (
-    <>
+    <div className="overview-page">
       <PageHead
-        title="Overview"
-        description="Your neighbourhood network at a glance. Charts use the seeded demo scenario; the same engine runs for real accounts."
+        title="Welcome back"
+        description="Your neighbourhood network, at a glance."
         actions={<ButtonLink href="/dashboard/simulator?run=1" variant="primary" icon={<Radar size={16} />}>Run the simulator</ButtonLink>}
       />
 
-      <motion.section className="hero-banner" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}>
-        <div className="stack" style={{ gap: 14 }}>
-          <span className="eyebrow"><Gauge size={14} /> Tuesday run · demo network</span>
-          <h2 style={{ margin: 0 }}>
-            Turn <span className="text-brand">{baselineKm.toFixed(0)} km</span> of empty driving into revenue.
-          </h2>
-          <p className="muted" style={{ margin: 0, maxWidth: "52ch" }}>
-            Five local producers drive home empty every morning. Cooperative matching pools {result.totals.loops} deliveries onto those same roads, without a single backtrack.
-          </p>
-          <div className="stat-row">
-            <div><b className="text-brand">{formatUsd(result.totals.dollarsSaved)}</b><span>saved by senders</span></div>
-            <div><b>{formatUsd(result.totals.driverEarnings)}</b><span>earned by drivers</span></div>
-            <div><b>{result.totals.co2KgAvoided.toFixed(1)} kg</b><span>CO₂ avoided</span></div>
+      <motion.section className="overview-balance card" data-spotlight initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}>
+        <div className="overview-balance-head">
+          <div>
+            <h2>Network balance</h2>
+            <p className="card-sub">Demo network · cumulative impact by departure</p>
+          </div>
+          <div className="seg overview-metric-tabs" role="group" aria-label="Choose the metric shown in the chart">
+            {METRIC_TABS.map((key) => (
+              <button key={key} type="button" aria-pressed={metric === key} onClick={() => setMetric(key)}>
+                {key === "saved" ? "Total savings" : key === "km" ? "Empty km" : key === "co2" ? "CO₂ avoided" : "Pooled loops"}
+              </button>
+            ))}
           </div>
         </div>
-        <Donut
-          data={[
-            { label: "Put to work", value: Number(result.totals.emptyKmCut.toFixed(1)), color: "var(--chart-1)" },
-            { label: "Still empty", value: Number(stillEmpty.toFixed(1)), color: "var(--chart-2)" },
-          ]}
-          center={`${Math.round((result.totals.emptyKmCut / baselineKm) * 100)}%`}
-          sub="empty km used"
-        />
+
+        <div className="overview-balance-chart">
+          <div className="overview-balance-total">
+            <span>{m.title}</span>
+            <b>{m.fmt(metricTotal)}</b>
+            <span>across {result.totals.loops} pooled deliveries</span>
+          </div>
+          <AreaChart data={areaData} format={m.fmt} color={m.color} label={`${m.title} over the run`} height={190} />
+        </div>
+
+        <div className="overview-balance-stats">
+          <div><span>Sender savings</span><b>{formatUsd(result.totals.dollarsSaved)}</b></div>
+          <div><span>Driver earnings</span><b>{formatUsd(result.totals.driverEarnings)}</b></div>
+          <div><span>Empty km used</span><b>{result.totals.emptyKmCut.toFixed(1)} km</b></div>
+          <div><span>CO₂ avoided</span><b>{result.totals.co2KgAvoided.toFixed(1)} kg</b></div>
+        </div>
       </motion.section>
 
-      <div className="kpis" role="group" aria-label="Choose the metric shown in the chart">
-        <Kpi label="Saved by senders" value={result.totals.dollarsSaved} format={formatUsd} icon={<Wallet size={16} />} good spark={sparkSaved} delta={<><ArrowRight size={12} />vs. courier apps</>} selected={metric === "saved"} onSelect={() => setMetric("saved")} />
-        <Kpi label="Empty km used" value={result.totals.emptyKmCut} format={(n) => `${n.toFixed(1)} km`} icon={<Truck size={16} />} good selected={metric === "km"} onSelect={() => setMetric("km")} />
-        <Kpi label="CO₂ avoided" value={result.totals.co2KgAvoided} format={(n) => `${n.toFixed(1)} kg`} icon={<Leaf size={16} />} good selected={metric === "co2"} onSelect={() => setMetric("co2")} />
-        <Kpi label="Pooled loops" value={result.totals.loops} format={(n) => String(Math.round(n))} icon={<Repeat2 size={16} />} delta={`${result.unmatched.length} blocked by safety rules`} selected={metric === "loops"} onSelect={() => setMetric("loops")} />
+      <div className="overview-bottom-grid">
+        <section className="card overview-order-card">
+          <CardHeader icon={<IconChip tone="violet"><Repeat2 size={17} /></IconChip>} title="Order activity" sub="Safe matches from the demo network" />
+          <div className="overview-order-body">
+            <div className="overview-donut">
+              <Donut
+                data={[
+                  { label: "Put to work", value: Number(result.totals.emptyKmCut.toFixed(1)), color: "var(--chart-1)" },
+                  { label: "Still empty", value: Number(stillEmpty.toFixed(1)), color: "var(--chart-2)" },
+                ]}
+                center={`${Math.round((result.totals.emptyKmCut / baselineKm) * 100)}%`}
+                sub="empty km used"
+                size={140}
+                stroke={14}
+              />
+            </div>
+            <div className="overview-order-stats">
+              <div><b>{result.totals.loops}</b><span>Pooled loops</span></div>
+              <div><b>{result.unmatched.length}</b><span>Blocked by safety</span></div>
+              <div><b>{formatUsd(result.totals.dollarsSaved)}</b><span>Saved by senders</span></div>
+            </div>
+          </div>
+        </section>
+
+        <section className="card overview-recent-card">
+          <CardHeader
+            icon={<IconChip><Truck size={17} /></IconChip>}
+            title="Recent pooled loops"
+            sub="Private zone-to-zone handoffs"
+            action={<ButtonLink href="#pooled-loops" size="sm" variant="ghost" iconRight={<ChevronRight size={14} />}>Details</ButtonLink>}
+          />
+          <div className="overview-recent-list">
+            {visible.slice(0, 4).map((row) => (
+              <button
+                key={row.id}
+                type="button"
+                className="overview-loop-row"
+                onClick={() => setOpenId(row.id)}
+                aria-label={`${row.zoneFrom} to ${row.zoneTo}, saves ${formatUsd(row.saves)}. Open details`}
+              >
+                <span className="overview-loop-route">
+                  <b>{row.zoneFrom} <ArrowRight size={12} /> {row.zoneTo}</b>
+                  <span>{row.payloadKg} kg · +{row.addedKm.toFixed(1)} km</span>
+                </span>
+                <span className="overview-loop-value">
+                  <b>{formatUsd(row.saves)}</b>
+                  <Badge tone="green">Safe</Badge>
+                </span>
+              </button>
+            ))}
+            {visible.length === 0 && <p className="small muted">No loops match your current filters.</p>}
+          </div>
+        </section>
       </div>
 
       <div className="dash-grid">
-        <div className="card span-7" data-spotlight>
-          <CardHeader
-            icon={<IconChip><PiggyBank size={17} /></IconChip>}
-            title={<AnimatePresence mode="wait" initial={false}><motion.span key={metric} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.18 }} style={{ display: "inline-block" }}>{m.title} through the run</motion.span></AnimatePresence>}
-            sub="Cumulative, by departure time. Pick a card above to change the metric."
-          />
-          <AreaChart data={areaData} format={m.fmt} color={m.color} label={`${m.title} over the run`} />
-        </div>
-
         <div className="card span-5" data-spotlight>
           <CardHeader icon={<IconChip tone="blue"><ServerCog size={17} /></IconChip>} title="System status" sub="Live check of this deployment" action={health.state !== "loading" && <Badge tone={health.state === "up" ? "green" : health.state === "down" ? "red" : "amber"} dot live={health.state === "up"}>{health.state === "up" ? "Operational" : health.state === "down" ? "Degraded" : "Demo mode"}</Badge>} />
           {health.state === "loading" ? (
@@ -258,7 +301,7 @@ export function Overview() {
           )}
         </div>
 
-        <div className="card flush span-12">
+        <div className="card flush span-12" id="pooled-loops">
           <div style={{ padding: "20px 20px 14px" }}>
             <CardHeader
               icon={<IconChip><Repeat2 size={17} /></IconChip>}
@@ -431,6 +474,6 @@ export function Overview() {
           </div>
         )}
       </Modal>
-    </>
+    </div>
   );
 }

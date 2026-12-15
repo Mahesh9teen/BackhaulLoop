@@ -7,11 +7,19 @@ Built for the AWS Builder Center **"Amplify Your Ideas"** hackathon · category 
 | | |
 |---|---|
 | **Who it's for** | Urban farms, sourdough micro-bakeries, florists, coffee roasters, creameries and independent cafés |
-| **Problem** | Small producers lose 25–40% of margin driving empty vans home, or pay ~30% courier commissions to apps that crush delicate goods and leak customer lists |
-| **Live app** | `<add your Amplify production URL>` (the simulator needs no login) |
+| **Problem hypothesis** | Some small producers may have spare return-trip capacity while nearby businesses need deliveries with specific handling and address-privacy requirements. Frequency, costs and willingness to pay still need customer validation. |
+| **Preview app** | [Open BackhaulLoop](https://preview-7u7s--backhaulloop.amplify.app) (the simulator needs no login; production is not deployed) |
 | **Demo video** | `<add link>` · **Article** `<add link>` |
 
 > The simulator's prices, savings and CO₂ numbers use illustrative assumptions (see [`lib/economics.ts`](lib/economics.ts)), not market quotes.
+
+## Validation status
+
+This is a technical prototype, not a validated business or a proven emissions-reduction service. The repository does not yet contain customer interview results, real delivery records or pilot outcomes. The former margin-loss and courier-commission marketing figures were unsupported and have been removed; the 30% commission in the pricing model remains an explicitly illustrative assumption, not a market claim.
+
+Use the [customer interview guide and pilot protocol](docs/VALIDATION.md) to collect evidence before making impact or demand claims. Accounts and real deliveries require a configured backend; passing the simulator tests does not establish that the deployed account-to-handoff workflow works.
+
+The linked preview now has a connected backend and private S3 photo storage. A synthetic live smoke test passed sign-up/sign-in, profile isolation, matching, mutual acceptance/address privacy, pickup and delivery photo uploads, delivery completion and separate positive ledger credits. Anonymous photo reads and unapproved browser upload origins were denied. Local lint, types, 89 unit tests, configured coverage, production build and real SQL integration tests also passed. See the [technical verification record](docs/VALIDATION.md#technical-verification-record) for scope and remaining checks. Production, Amazon Translate permissions and the nightly Lambda were not deployed or verified in this work. Labelled synthetic accounts, records and two tiny test images remain in preview; S3 can incur AWS charges.
 
 ## What it does
 
@@ -27,7 +35,7 @@ Built for the AWS Builder Center **"Amplify Your Ideas"** hackathon · category 
 | Route | What it is | Login |
 |---|---|---|
 | `/` | Landing page: hero with animated product preview, problem, feature bento, how it works, architecture, cost | none |
-| `/dashboard` | Overview: KPI cards, area/bar/donut charts, loops table, safety guardrails, live system status | none |
+| `/dashboard` | Overview: metric selector, area/bar/donut charts, recent loops, filterable loops table, safety guardrails, live system status | none |
 | `/dashboard/simulator` | The live simulator and blind-privacy handshake | none |
 | `/dashboard/studio` | **Route studio**: a Figma-style pan/zoom canvas to draw a return route and drop pickup/drop-off pins, with a live corridor check | none |
 | `/dashboard/fleet` · `routes` · `deliveries` · `loops` · `ledger` | The real producer workflow (same Better Auth + RLS calls as before) | required |
@@ -35,7 +43,7 @@ Built for the AWS Builder Center **"Amplify Your Ideas"** hackathon · category 
 
 ## Design system
 
-A single hand-built system, no UI framework, light-first: `#F8FAFC` canvas, white surfaces, navy `#172554` and blue `#2563EB` for identity, teal `#0D9488` for primary actions and positive highlights, plus semantic success/warning/error/info colours. [`app/styles/`](app/styles) holds the tokens (an 8px spacing scale, a type scale of display 48-64 / page 28-36 / section 20-24 / card 16-18 / body 14-16 / supporting 12-13, flat colours instead of gradients, no glass blur), base, components, app-shell, landing and canvas styles. A dark variant is one click away, persisted and applied before paint so it never flashes. [`components/ui/`](components/ui) has the primitives (`Button` with loading state, `Badge`, `Skeleton`, `EmptyState`, `Reveal`), [`components/charts/`](components/charts) has dependency-free SVG charts built on tested math ([`lib/chartMath.ts`](lib/chartMath.ts)), and [`components/shell/`](components/shell) has the collapsible sidebar (persisted, tooltips when collapsed, a drawer on mobile). Icons are [Lucide](https://lucide.dev); the font is Geist, self-hosted via the `geist` package, so the build needs no network fetch for fonts. Motion respects `prefers-reduced-motion`.
+A single hand-built system, no UI framework, dark-first: charcoal `#24262A` canvas, near-black surfaces, violet `#A855F7` accents, and semantic success/warning/error/info colours. [`app/styles/`](app/styles) holds the tokens (an 8px spacing scale, a type scale of display 48-64 / page 28-36 / section 20-24 / card 16-18 / body 14-16 / supporting 12-13, flat colours instead of gradients, no glass blur), base, components, app-shell, landing and canvas styles. A light variant is one click away, persisted and applied before paint so it never flashes. [`components/ui/`](components/ui) has the primitives (`Button` with loading state, `Badge`, `Skeleton`, `EmptyState`, `Reveal`), [`components/charts/`](components/charts) has dependency-free SVG charts built on tested math ([`lib/chartMath.ts`](lib/chartMath.ts)), and [`components/shell/`](components/shell) has the collapsible sidebar (persisted, tooltips when collapsed, a drawer on mobile). Icons are [Lucide](https://lucide.dev); the font is Geist, self-hosted via the `geist` package, so the build needs no network fetch for fonts. Motion respects `prefers-reduced-motion`.
 
 ## Interactions
 
@@ -47,7 +55,7 @@ Animation uses [Framer Motion](https://motion.dev) (`framer-motion` 15, React 19
 | **Corridor check** | `/dashboard/studio` | Draw a route, drop pins and move the detour slider to see, live, whether the corridor and no-backtracking rules would match them |
 | **Command palette** | `Ctrl/⌘ + K` anywhere, or the search button | Fuzzy search over pages, actions (run match, theme, sidebar, copy link, sign out) and the demo loops; arrow keys + Enter; focus is trapped and restored |
 | **Toasts** | Every save, post, accept, export, copy and error | Auto-dismiss with a progress bar that pauses on hover, an action slot, de-duplicated, capped at 4 |
-| **Interactive KPI cards** | `/dashboard` | Select a card to change the metric the area chart plots; numbers count up when scrolled into view |
+| **Interactive metric selector** | `/dashboard` | Select savings, empty km, CO₂ or pooled loops to change the cumulative area chart |
 | **Loops table** | `/dashboard` | Search, zone filter, sort (chips and column headers, with `aria-sort`), minimum-saving slider, Reset, row-click detail modal, **CSV export of the current filter** |
 | **Deep links** | `/dashboard/simulator?run=1&loop=<id>` | Opens the simulator, runs the match and focuses a loop; used by the palette and the dashboard modal |
 | **Modal / dropdown** | Account menu, sign-out confirmation, loop details | Spring enter/exit, Escape, scroll lock, roving focus; the menu is a proper ARIA `menu` |
@@ -104,10 +112,12 @@ Amplify's **local backend image does not include PostGIS**. Migration `…0001_p
 | Command | What it checks |
 |---|---|
 | `npm test` | 89 unit tests: geometry, directional corridors, cargo safety, pricing, matcher, privacy rules, validation, chart math, fuzzy search, table filtering and sorting, the canvas view maths (zoom, pan, pinch, hit-testing, undo/redo), the nightly job's error handling |
-| `npm run test:coverage` | adds coverage (the matching engine is ~97%) |
+| `npm run test:coverage` | enforces ≥80% aggregate statements, branches, functions and lines for the configured library scope (the matching engine is ~97% statements) |
 | `npm run test:sql` | applies the **real migrations** to a throwaway Postgres 17 with PostGIS + pgvector (Docker) and asserts matching, backtracking rejection, cargo blocking, the full handshake, RLS for rivals/anon, forgery protection, and the nightly functions (service-role only, idempotent, privacy threshold) |
 | `npm run smoke:local` | against `aws amplifygen3 local run`: real Better Auth + owner-only RLS |
 | `npm run lint` · `npm run typecheck` · `npm run build` | static checks and production build |
+
+Coverage currently includes `lib/**/*.ts`, excluding types and the backend, S3 and Translate service helpers. It is not repository-wide or changed-file coverage: React components, API routes and SQL need their own validation, and browser behavior is not covered by the unit coverage gate. CI runs the same coverage command and fails if any aggregate threshold falls below 80%.
 
 ## Deploy to AWS Amplify (free Basic plan)
 

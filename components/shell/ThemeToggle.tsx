@@ -5,7 +5,7 @@ import { useStoredState } from "@/lib/useStoredState";
 
 /** Theme is applied to <html> by <ThemeSync/> in Providers; this just flips the stored value. */
 export function ThemeToggle() {
-  const [theme, setTheme] = useStoredState("bhl-theme", "light");
+  const [theme, setTheme] = useStoredState("bhl-theme", "dark");
   const next = theme === "light" ? "dark" : "light";
   return (
     <button
