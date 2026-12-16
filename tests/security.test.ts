@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/translate/route";
 import { clientKey, createRateLimiter } from "@/lib/rateLimit";
-import { contentSecurityPolicy, securityHeaders } from "@/lib/securityHeaders";
+import { bearerLinkHeaders, contentSecurityPolicy, securityHeaders } from "@/lib/securityHeaders";
 
 const mocks = vi.hoisted(() => ({ valid: vi.fn(), translate: vi.fn() }));
 vi.mock("@/lib/backend", () => ({ tokenIsValid: mocks.valid }));
@@ -87,5 +87,15 @@ describe("security headers", () => {
   it("does not admit arbitrary AWS origins when the bucket configuration is invalid", () => {
     const csp = contentSecurityPolicy({ s3Bucket: "bad bucket", s3Region: "us-east-1", production: true });
     expect(csp).not.toContain("amazonaws.com");
+  });
+  it("lets inline proof photos load only from the configured bucket", () => {
+    const csp = contentSecurityPolicy({ s3Bucket: "photos-example", s3Region: "us-east-1", production: true });
+    expect(csp).toContain("img-src 'self' data: blob: https://photos-example.s3.us-east-1.amazonaws.com https://s3.us-east-1.amazonaws.com;");
+  });
+  it("keeps bearer-link pages out of caches, indexes and Referer headers", () => {
+    const headers = Object.fromEntries(bearerLinkHeaders.map((h) => [h.key, h.value]));
+    expect(headers["Referrer-Policy"]).toBe("no-referrer");
+    expect(headers["Cache-Control"]).toBe("no-store");
+    expect(headers["X-Robots-Tag"]).toContain("noindex");
   });
 });

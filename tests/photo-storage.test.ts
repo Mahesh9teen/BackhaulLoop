@@ -1,10 +1,11 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { handoffKey, presignUpload, s3Configured, verifyAndAttestPhoto } from "@/lib/s3";
+import { handoffKey, presignUpload, presignView, s3Configured, verifyAndAttestPhoto } from "@/lib/s3";
 const mocks = vi.hoisted(() => ({ head: vi.fn(), rpc: vi.fn(), client: vi.fn(), sign: vi.fn(), credentials: vi.fn() }));
 vi.mock("@aws-sdk/client-s3", () => ({
   S3Client: class { send = mocks.head; config = { credentials: mocks.credentials }; },
   HeadObjectCommand: class { constructor(public input: unknown) {} },
   PutObjectCommand: class { constructor(public input: unknown) {} },
+  GetObjectCommand: class { constructor(public input: unknown) {} },
 }));
 vi.mock("@aws-sdk/s3-request-presigner", () => ({ getSignedUrl: mocks.sign }));
 vi.mock("@aws-amplifygen3/backend-client-js", () => ({ createClient: mocks.client }));
@@ -57,4 +58,13 @@ it("presigns the exact bucket/key/type/size for five minutes and generates reque
   expect(s3Configured()).toBe(true);
   vi.stubEnv("BUCKET_NAME", "");
   expect(s3Configured()).toBe(false);
+});
+it("signs a 60-second inline view link whose content type comes from the key, not stored metadata", async () => {
+  mocks.sign.mockResolvedValue("synthetic-view-url");
+  expect(await presignView(photo.key)).toBe("synthetic-view-url");
+  expect(mocks.sign.mock.calls[0][1].input).toEqual({
+    Bucket: "synthetic-private-photos", Key: photo.key, ResponseContentType: "image/png", ResponseContentDisposition: "inline",
+  });
+  expect(mocks.sign.mock.calls[0][2]).toEqual({ expiresIn: 60 });
+  await expect(presignView("handoffs/synthetic/pickup-a.html")).rejects.toThrow("not a viewable image");
 });

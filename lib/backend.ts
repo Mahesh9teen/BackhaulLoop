@@ -20,6 +20,14 @@ export async function tokenIsValid(token: string): Promise<boolean> {
   return !error;
 }
 
+/** Server client with no user session: only what the publishable key and anon role may call (e.g. the token-gated tracking RPC). */
+let anonClient: BackendClient | undefined;
+export function backendAnon(): BackendClient {
+  if (!backendConfigured()) throw new Error("backend_not_configured");
+  anonClient ??= createClient(process.env.AMPLIFY_BACKEND_URL!, process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY!);
+  return anonClient;
+}
+
 /** Server client that acts as the caller (bearer token), never as service_role. */
 export function backendAs(token: string): BackendClient {
   if (!backendConfigured()) throw new Error("backend_not_configured");

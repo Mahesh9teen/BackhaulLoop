@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HandoffEvidenceError } from "@/lib/handoffEvidence";
-import { POST, PUT } from "@/app/api/handoff/route";
+import { GET, POST, PUT } from "@/app/api/handoff/route";
 
-const mocks = vi.hoisted(() => ({ rpc: vi.fn(), attest: vi.fn(), presign: vi.fn(), backendReady: vi.fn(), storageReady: vi.fn() }));
+const mocks = vi.hoisted(() => ({ rpc: vi.fn(), attest: vi.fn(), presign: vi.fn(), view: vi.fn(), backendReady: vi.fn(), storageReady: vi.fn() }));
 vi.mock("@/lib/backend", () => ({ backendConfigured: mocks.backendReady, backendAs: () => ({ rpc: mocks.rpc }) }));
 vi.mock("@/lib/s3", () => ({
   s3Configured: mocks.storageReady, ALLOWED_IMAGE_TYPES: ["image/png"],
-  handoffKey: () => "synthetic-key", presignUpload: mocks.presign, verifyAndAttestPhoto: mocks.attest,
+  handoffKey: () => "synthetic-key", presignUpload: mocks.presign, presignView: mocks.view, VIEW_URL_SECONDS: 60, verifyAndAttestPhoto: mocks.attest,
 }));
 const requestId = "10000000-0000-0000-0000-000000000004";
 const payload = { requestId, stage: "pickup", key: `handoffs/${requestId}/pickup-a.png` };
@@ -19,6 +19,7 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   mocks.rpc.mockImplementation((name: string) => Promise.resolve({ data: name === "handoff_context" ? { actor_id: "driver" } : "accepted_by_both", error: null }));
   mocks.presign.mockResolvedValue("https://synthetic.invalid/upload");
+  mocks.view.mockResolvedValue("https://synthetic.invalid/view");
   mocks.attest.mockResolvedValue(undefined);
   mocks.backendReady.mockReturnValue(true);
   mocks.storageReady.mockReturnValue(true);
@@ -93,5 +94,40 @@ describe("authenticated photo confirmation", () => {
     expect((await PUT(request())).status).toBe(502);
     mocks.presign.mockRejectedValue(new Error("storage unavailable"));
     expect((await POST(request({ requestId, stage: "pickup", contentType: "image/png", sizeBytes: 1024 }))).status).toBe(502);
+  });
+});
+describe("authenticated inline photo viewer", () => {
+  const photoKey = `handoffs/${requestId}/pickup-a.png`;
+  const view = (query = `requestId=${requestId}&stage=pickup`, authenticated = true) => GET(new Request(`http://localhost/api/handoff?${query}`, {
+    headers: authenticated ? { authorization: "Bearer aaa.bbb.ccc" } : {},
+  }));
+  it("signs a short-lived link for the key the database returns to an unlocked party", async () => {
+    mocks.rpc.mockResolvedValue({ data: photoKey, error: null });
+    const response = await view();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ url: "https://synthetic.invalid/view", expiresInSeconds: 60 });
+    expect(mocks.rpc).toHaveBeenCalledWith("handoff_photo_key", { p_request_id: requestId, p_stage: "pickup" });
+    expect(mocks.view).toHaveBeenCalledWith(photoKey);
+  });
+  it("never accepts a key from the client and rejects bad references before any lookup", async () => {
+    expect((await view(`requestId=${requestId}&stage=thumbnail`)).status).toBe(400);
+    expect((await view(`requestId=not-a-uuid&stage=pickup`)).status).toBe(400);
+    expect((await view("", false)).status).toBe(401);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(mocks.view).not.toHaveBeenCalled();
+  });
+  it("does not sign for strangers, missing photos or a key outside the request", async () => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { code: "42501" } });
+    expect((await view()).status).toBe(403);
+    mocks.rpc.mockResolvedValue({ data: null, error: null });
+    expect((await view()).status).toBe(404);
+    mocks.rpc.mockResolvedValue({ data: "handoffs/someone-else/pickup-a.png", error: null });
+    expect((await view()).status).toBe(400);
+    expect(mocks.view).not.toHaveBeenCalled();
+  });
+  it("maps signing failures to a generic error", async () => {
+    mocks.rpc.mockResolvedValue({ data: photoKey, error: null });
+    mocks.view.mockRejectedValue(new Error("storage unavailable"));
+    expect((await view()).status).toBe(502);
   });
 });

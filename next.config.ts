@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { securityHeaders } from "./lib/securityHeaders";
+import { bearerLinkHeaders, securityHeaders } from "./lib/securityHeaders";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
@@ -19,6 +19,7 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers },
       // API responses can contain account data or short-lived upload URLs: never cache them.
       { source: "/api/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] },
+      { source: "/track/:path*", headers: bearerLinkHeaders },
     ];
   },
 };

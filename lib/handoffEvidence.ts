@@ -14,6 +14,15 @@ export function parseEvidenceBody(body: unknown) {
   return { requestId, stage, key };
 }
 
+const EXTENSION_TYPES: Record<string, (typeof IMAGE_TYPES)[number]> = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" };
+
+/** Inline viewing is allowed only for image keys; the content type comes from the key, never from stored object metadata. */
+export function imageTypeForKey(key: string): (typeof IMAGE_TYPES)[number] {
+  const type = EXTENSION_TYPES[key.slice(key.lastIndexOf(".") + 1).toLowerCase()];
+  if (!type) throw new HandoffEvidenceError("This evidence file is not a viewable image.");
+  return type;
+}
+
 export function assertPhotoMetadata(metadata: { ContentLength?: number; ContentType?: string; ETag?: string }) {
   const size = metadata.ContentLength;
   if (typeof size !== "number" || !Number.isSafeInteger(size) || size <= 0 || size > MAX_PHOTO_BYTES ||

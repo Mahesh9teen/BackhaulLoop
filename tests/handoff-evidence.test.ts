@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertPhotoMetadata, parseEvidenceBody } from "@/lib/handoffEvidence";
+import { assertPhotoMetadata, imageTypeForKey, parseEvidenceBody } from "@/lib/handoffEvidence";
 
 const body = { requestId: "10000000-0000-0000-0000-000000000001", stage: "pickup", key: "handoffs/10000000-0000-0000-0000-000000000001/pickup-a.png" };
 describe("handoff evidence boundaries", () => {
@@ -23,5 +23,13 @@ describe("handoff evidence boundaries", () => {
     for (const ContentLength of [undefined, NaN, Infinity]) {
       expect(() => assertPhotoMetadata({ ContentLength, ContentType: "image/png", ETag: '"synthetic"' })).toThrow();
     }
+  });
+});
+describe("inline viewing", () => {
+  it("derives the served image type from the key extension and refuses anything else", () => {
+    expect(imageTypeForKey("handoffs/a/pickup-1.JPG")).toBe("image/jpeg");
+    expect(imageTypeForKey("handoffs/a/pickup-1.png")).toBe("image/png");
+    expect(imageTypeForKey("handoffs/a/pickup-1.webp")).toBe("image/webp");
+    for (const key of ["handoffs/a/pickup-1.html", "handoffs/a/pickup-1.svg", "handoffs/a/pickup-1"]) expect(() => imageTypeForKey(key)).toThrow();
   });
 });

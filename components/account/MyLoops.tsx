@@ -2,6 +2,7 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import { Eye, Lock, PackageSearch, Repeat2, Search, SearchX, Unlock, X } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { backend } from "@/lib/backend";
 import { CardHeader, EmptyState, IconChip, Skeleton } from "@/components/ui/primitives";
@@ -10,7 +11,10 @@ import { errMessage } from "./errors";
 import { CancelLoopButton } from "./CancelLoopButton";
 import { HandoffChecks } from "./HandoffChecks";
 import { DeliveryTracking } from "./DeliveryTracking";
-import { assertPhotoMetadata } from "@/lib/handoffEvidence";
+import { HandoffPhotoViewer, HandoffUploader } from "./HandoffEvidence";
+import { ShareTracking } from "./ShareTracking";
+import { MATCH_REASONS } from "@/lib/matchReasons";
+import { accessToken } from "@/lib/session";
 
 interface RequestRow {
   id: string;
@@ -48,16 +52,6 @@ interface Candidate {
   estimated_delivery_at: string;
 }
 interface MatchDiagnostics { checked: number; matches: Candidate[]; rejections: Array<{ reason: string; count: number }> }
-const MATCH_REASONS: Record<string, string> = {
-  expired_departure: "Departure already passed", pickup_detour: "Pickup outside detour limit",
-  dropoff_detour: "Drop-off outside detour limit", backtracking: "Pickup/drop-off would backtrack",
-  capacity: "Insufficient spare capacity", vehicle_cargo: "Vehicle lacks required cargo capabilities",
-  pooled_cargo: "Cargo conflicts with an existing load", economics: "No positive modelled price split",
-  pickup_window: "Estimated pickup misses its window", delivery_deadline: "Estimated delivery misses its deadline",
-  pooled_schedule: "Would break another reserved delivery's timing", volume_unknown: "Known cargo volume required",
-  volume_capacity: "Insufficient van volume", compartment: "No suitable bay with enough kg/m³ capacity",
-  route_started: "Trip already started", stop_limit: "Trip reached its 20-delivery planning limit",
-};
 interface Incoming {
   request_id: string;
   zone_from: string;
@@ -93,7 +87,7 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
   const [translated, setTranslated] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [pendingHandoffs, setPendingHandoffs] = useState<Record<string, { stage: "pickup" | "delivery"; key: string }>>({});
+  const [pendingHandoffs, setPendingHandoffs] = useState<Record<string, boolean>>({});
 
   const load = useCallback(async () => {
     try {
@@ -168,10 +162,9 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
   async function translate(r: RequestRow) {
     setBusy(`tr-${r.id}`);
     try {
-      const token = (await backend().auth.getSession()).data?.session?.access_token;
       const res = await fetch("/api/translate", {
         method: "POST",
-        headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+        headers: { "content-type": "application/json", authorization: `Bearer ${await accessToken()}` },
         body: JSON.stringify({ text: r.handling_note, target: lang }),
       });
       const data = (await res.json()) as { text?: string; error?: string };
@@ -185,83 +178,33 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
     }
   }
 
-  async function saveHandoff(id: string, stage: "pickup" | "delivery", key: string) {
-    const session = await backend().auth.getSession();
-    const token = session.data?.session?.access_token;
-    if (!token) throw new Error("Your session expired. Sign in again.");
-    const response = await fetch("/api/handoff", { method: "PUT",
-      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-      body: JSON.stringify({ requestId: id, stage, key }) });
-    const result = await response.json() as { status?: string; error?: string };
-    if (!response.ok || !result.status) throw new Error(result.error ?? "No handoff confirmation returned.");
-    setPendingHandoffs((current) => {
-      const next = { ...current };
-      delete next[id];
-      return next;
-    });
-    const delivered = result.status === "delivered";
-    toast({ tone: "success", title: delivered ? "Delivered" : stage === "delivery" ? "Delivery evidence saved" : "Pickup photo verified",
-      description: delivered ? "Both ledgers were credited exactly once." : stage === "delivery" ? "Awaiting recipient code. No ledger credit yet." : "Uploaded object metadata verified in Amazon S3." });
-    await load();
-  }
-
-  async function retryHandoff(id: string) {
-    const pending = pendingHandoffs[id];
-    if (!pending) return;
-    setBusy(`photo-${id}`);
-    setError(null);
-    try {
-      await saveHandoff(id, pending.stage, pending.key);
-    } catch (err) {
-      fail("Couldn't confirm the handoff", err);
-    } finally { setBusy(null); }
-  }
-
-  async function uploadPhoto(r: RequestRow, stage: "pickup" | "delivery", file: File | undefined) {
-    if (!file) return;
-    setBusy(`photo-${r.id}`);
-    setError(null);
-    try {
-      assertPhotoMetadata({ ContentLength: file.size, ContentType: file.type, ETag: "pre-upload" });
-      const session = await backend().auth.getSession();
-      const token = session.data?.session?.access_token;
-      if (!token) throw new Error("Your session expired. Sign in again.");
-      const presign = await fetch("/api/handoff", {
-        method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-        body: JSON.stringify({ requestId: r.id, stage, contentType: file.type, sizeBytes: file.size }),
-      });
-      const p = (await presign.json()) as { key?: string; uploadUrl?: string; error?: string };
-      if (!presign.ok || !p.uploadUrl || !p.key) throw new Error(p.error ?? "Could not prepare the upload");
-      const put = await fetch(p.uploadUrl, { method: "PUT", headers: { "content-type": file.type }, body: file });
-      if (!put.ok) throw new Error("The photo upload to Amazon S3 failed");
-      const photoKey = p.key;
-      setPendingHandoffs((current) => ({ ...current, [r.id]: { stage, key: photoKey } }));
-      await saveHandoff(r.id, stage, photoKey);
-    } catch (err) {
-      fail("Photo upload failed", err);
-    } finally {
-      setBusy(null);
-    }
-  }
+  const setPending = (id: string, pending: boolean) => setPendingHandoffs((current) => {
+    if (pending === Boolean(current[id])) return current;
+    const next = { ...current };
+    if (pending) next[id] = true; else delete next[id];
+    return next;
+  });
 
   function handoffControls(r: RequestRow) {
-    const pending = pendingHandoffs[r.id] && (
-      <div className="callout small">
-        Photo uploaded; database confirmation may not have reached this tab. Retry with the same photo key without another upload. Keep this tab open until confirmed.
-        <div className="btn-row"><button type="button" className="btn small primary" disabled={!!busy} onClick={() => retryHandoff(r.id)}>Retry handoff confirmation</button></div>
-      </div>
-    );
-    if (r.handshake_status !== "accepted_by_both") return pending;
+    if (r.handshake_status !== "accepted_by_both" && r.handshake_status !== "delivered") return null;
+    const driver = r.owner_id !== userId;
+    const photos = <div className="stack">
+      {r.handoff_pickup_key && <HandoffPhotoViewer requestId={r.id} stage="pickup" />}
+      {r.handoff_dropoff_key && <HandoffPhotoViewer requestId={r.id} stage="delivery" />}
+    </div>;
+    if (r.handshake_status === "delivered") return photos;
+    const stage = r.handoff_pickup_key ? "delivery" : "pickup";
     return <div className="stack">
-      <DeliveryTracking id={r.id} driver={r.owner_id !== userId} />
-      <HandoffChecks id={r.id} driver={r.owner_id !== userId} loadingRequired={r.require_loading_check} loadingChecked={r.loading_checked}
+      <DeliveryTracking id={r.id} driver={driver} />
+      {driver ? <p className="small muted">Driving several deliveries? Share GPS once for the whole trip and work through the stops in route order on the <Link href="/dashboard/run-sheet">Run sheet</Link>.</p>
+        : <ShareTracking requestId={r.id} codeRequired={r.require_recipient_code} delivered={false} />}
+      <HandoffChecks id={r.id} driver={driver} loadingRequired={r.require_loading_check} loadingChecked={r.loading_checked}
         codeRequired={r.require_recipient_code} evidenceSaved={!!r.handoff_dropoff_key} onChanged={load} />
-      {pending || (!r.handoff_dropoff_key && <PhotoPicker r={r} stage={r.handoff_pickup_key ? "delivery" : "pickup"}
-        busy={!!busy || (!r.handoff_pickup_key && r.require_loading_check && !r.loading_checked)} onPick={uploadPhoto} />)}
+      {photos}
+      {!r.handoff_dropoff_key && <HandoffUploader requestId={r.id} stage={stage} onRecorded={load} onPendingChange={(pending) => setPending(r.id, pending)}
+        disabled={!!busy || (!r.handoff_pickup_key && r.require_loading_check && !r.loading_checked)} />}
     </div>;
   }
-
   const mineAll = useMemo(() => rows.filter((r) => r.owner_id === userId), [rows, userId]);
   const mine = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -385,15 +328,6 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
           <div key={b.id} className="note-box small"><Lock size={13} style={{ verticalAlign: -2 }} /> {b.zone_from} → {b.zone_to} · {b.payload_kg} kg {b.mine && <span className="badge dark">yours</span>}</div>
         ))}
       </div>
-    </div>
-  );
-}
-
-function PhotoPicker({ r, stage, busy, onPick }: { r: RequestRow; stage: "pickup" | "delivery"; busy: boolean; onPick: (r: RequestRow, s: "pickup" | "delivery", f: File | undefined) => void }) {
-  return (
-    <div className="field" style={{ marginTop: "0.6rem" }}>
-      <label htmlFor={`photo-${r.id}`}>{stage === "pickup" ? "Pickup" : "Delivery"} crate photo → Amazon S3</label>
-      <input id={`photo-${r.id}`} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" disabled={busy} onChange={(e) => onPick(r, stage, e.target.files?.[0])} />
     </div>
   );
 }

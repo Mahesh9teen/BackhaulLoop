@@ -28,7 +28,7 @@ export function contentSecurityPolicy(env: {
     "default-src": ["'self'"],
     "script-src": ["'self'", "'unsafe-inline'", ...(env.production ? [] : ["'unsafe-eval'"])],
     "style-src": ["'self'", "'unsafe-inline'"],
-    "img-src": ["'self'", "data:", "blob:"],
+    "img-src": ["'self'", "data:", "blob:", ...s3Origins],
     "font-src": ["'self'", "data:"],
     // Only the configured backend and photo bucket are allowed cross-origin.
     "connect-src": ["'self'", ...(backend ? [backend] : []), ...s3Origins, ...(env.production ? [] : ["http://localhost:*", "ws://localhost:*"])],
@@ -59,3 +59,10 @@ export function securityHeaders(env: {
     ...(env.production ? [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }] : []),
   ];
 }
+
+/** Bearer-link pages: never cached, indexed or leaked through the Referer header. */
+export const bearerLinkHeaders = [
+  { key: "Referrer-Policy", value: "no-referrer" },
+  { key: "Cache-Control", value: "no-store" },
+  { key: "X-Robots-Tag", value: "noindex, nofollow" },
+];

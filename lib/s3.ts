@@ -1,9 +1,9 @@
-import { HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { createClient } from "@aws-amplifygen3/backend-client-js";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { randomBytes } from "node:crypto";
 
-import { assertPhotoMetadata, IMAGE_TYPES, type parseEvidenceBody } from "./handoffEvidence";
+import { assertPhotoMetadata, IMAGE_TYPES, imageTypeForKey, type parseEvidenceBody } from "./handoffEvidence";
 
 export const ALLOWED_IMAGE_TYPES = IMAGE_TYPES;
 const EXT: Record<(typeof ALLOWED_IMAGE_TYPES)[number], string> = {
@@ -24,6 +24,20 @@ export async function presignUpload(key: string, contentType: string, sizeBytes:
     s3,
     new PutObjectCommand({ Bucket: process.env.BUCKET_NAME, Key: key, ContentType: contentType, ContentLength: sizeBytes }),
     { expiresIn: 300 },
+  );
+}
+
+export const VIEW_URL_SECONDS = 60;
+
+/** A short-lived inline link for one recorded proof photo. The served type is forced from the key, never from object metadata. */
+export async function presignView(key: string): Promise<string> {
+  const s3 = new S3Client({ region: process.env.BUCKET_REGION });
+  return getSignedUrl(
+    s3,
+    new GetObjectCommand({
+      Bucket: process.env.BUCKET_NAME, Key: key, ResponseContentType: imageTypeForKey(key), ResponseContentDisposition: "inline",
+    }),
+    { expiresIn: VIEW_URL_SECONDS },
   );
 }
 

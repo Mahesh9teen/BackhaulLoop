@@ -31,7 +31,7 @@ beforeEach(() => {
         pickup_latitude: 45.5055, pickup_longitude: -122.68, dropoff_latitude: 45.5112, dropoff_longitude: -122.62 };
       return { data: new Date(clock + 300000).toISOString(), error: null };
     }
-    if (name === "delivery_tracking_for_request") return { data: { active, position }, error: null };
+    if (name === "tracking_for_request") return { data: { active, position }, error: null };
     throw new Error(`Unexpected RPC ${name}`);
   });
   container = document.createElement("div"); document.body.append(container); root = createRoot(container);

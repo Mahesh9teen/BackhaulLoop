@@ -10,6 +10,7 @@ import {
   Command as CommandIcon,
   Home,
   LayoutDashboard,
+  ListChecks,
   LogIn,
   LogOut,
   Menu,
@@ -43,6 +44,7 @@ import { useMediaQuery } from "@/lib/useIsClient";
 import { useStoredState } from "@/lib/useStoredState";
 import { useAccount } from "./AccountProvider";
 import { Logo } from "./Logo";
+import { NotificationBell } from "./NotificationBell";
 import { ThemeToggle } from "./ThemeToggle";
 
 interface NavItem {
@@ -63,6 +65,7 @@ const FLEET: NavItem[] = [
   { href: "/dashboard/fleet", label: "Fleet DNA", icon: Truck },
   { href: "/dashboard/routes", label: "Return trips", icon: Route },
   { href: "/dashboard/deliveries", label: "Deliveries", icon: PackagePlus },
+  { href: "/dashboard/run-sheet", label: "Run sheet", icon: ListChecks },
   { href: "/dashboard/loops", label: "My loops", icon: Repeat2 },
   { href: "/dashboard/operations", label: "Operations", icon: Activity },
   { href: "/dashboard/ledger", label: "Savings ledger", icon: PiggyBank },
@@ -252,6 +255,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
           <div className="grow" />
           <SearchButton />
+          <NotificationBell />
           {configured && ready && !user && <Badge tone="amber" dot>Guest</Badge>}
           <Dropdown
             label="Account menu"

@@ -73,7 +73,7 @@ export function DeliveryTracking({ id, driver }: { id: string; driver: boolean }
       if (!mounted || reading) return;
       reading = true;
       try {
-        const result = await backend().rpc("delivery_tracking_for_request", { p_request_id: id });
+        const result = await backend().rpc("tracking_for_request", { p_request_id: id });
         if (result.error) throw result.error;
         const data = parseTrackingReport(result.data);
         if (!mounted) return;

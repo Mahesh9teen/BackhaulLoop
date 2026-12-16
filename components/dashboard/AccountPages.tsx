@@ -9,6 +9,7 @@ import { useAccount } from "@/components/shell/AccountProvider";
 import { PostLeg, PostRequest } from "@/components/account/PostForms";
 import { SavedRoutes } from "@/components/account/SavedRoutes";
 import { CargoManifest } from "@/components/account/CargoManifest";
+import { RunSheetView } from "@/components/account/RunSheetView";
 import { DeliveryPlans } from "@/components/account/DeliveryPlans";
 import { Cooperatives } from "@/components/account/Cooperatives";
 import { ProfileForm } from "@/components/account/ProfileForm";
@@ -54,6 +55,15 @@ export function LoopsPage() {
     <>
       <PageHead title="My loops" description="Find safe matches, run the blind handshake, and log crate photos as proof of condition." />
       <RequireAuth><LoopsView /></RequireAuth>
+    </>
+  );
+}
+
+export function RunSheetPage() {
+  return (
+    <>
+      <PageHead title="Run sheet" description="Your accepted pickups and drop-offs in route order, with one GPS share for the whole trip. Works best on your phone, in the van." />
+      <RequireAuth><RunSheetView /></RequireAuth>
     </>
   );
 }

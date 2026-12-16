@@ -49,11 +49,14 @@ Rivals and signed-out visitors can only call `request_board()` (zone labels) or 
 | Route | Auth | Purpose |
 |---|---|---|
 | `GET /api/simulate` | none | runs the TypeScript matcher over the demo scenario |
-| `POST /api/translate` | none, validated | Amazon Translate, offline phrasebook fallback |
-| `POST /api/handoff` | Bearer JWT | verifies access **through RLS as the caller**, then returns a 5-minute presigned S3 PUT |
+| `POST /api/translate` | optional Bearer JWT | Amazon Translate for signed-in callers only; offline phrasebook for everyone else; rate limited, 4 KiB cap |
+| `POST /api/handoff` | Bearer JWT | verifies access **through RLS as the caller**, then returns a 5-minute presigned S3 PUT bound to content type and size |
+| `PUT /api/handoff` | Bearer JWT | HEADs the uploaded object, attests it with the server IAM role, then records the handoff |
+| `GET /api/handoff?requestId&stage` | Bearer JWT | looks up the recorded key through `handoff_photo_key` (parties only) and returns a 60-second inline presigned GET |
+| `GET /api/track/[token]` | bearer link | calls the anon-executable `shared_tracking` RPC; uniform 404 for any invalid token; `no-store`, `noindex` |
 | `GET /api/health` | none | queries the database; used by the keep-alive workflow |
 
-`record_handoff()` validates the S3 key format (`handoffs/<request-id>/(pickup|delivery)-<id>.<ext>`) so a client can't register an arbitrary object. Presigned URLs can't enforce a maximum object size; for production, add a bucket lifecycle rule and consider presigned POST with a content-length condition.
+`record_handoff()` validates the S3 key format (`handoffs/<request-id>/(pickup|delivery)-<id>.<ext>`) so a client can't register an arbitrary object. Presigned PUT URLs sign `Content-Length` and `Content-Type`, so S3 rejects a body of a different size or type; object metadata is still re-checked before attestation. Add a bucket lifecycle rule for abandoned uploads.
 
 ## Nightly jobs (`functions/nightly-rematch`)
 
@@ -74,3 +77,18 @@ Both functions are revoked from `public` and granted to `service_role` only, so 
 * `security definer` functions set an explicit `search_path`, check `auth.uid()` first, and are revoked from `public`, then granted to `authenticated` only.
 * Column-level grants prevent clients from choosing `owner_id`, writing match/handshake columns or marking a loop delivered.
 * Known limitation: simulated money and CO₂ use fixed demo constants.
+
+## Live operations (migrations `20261216100001`–`100004`)
+
+| Capability | Mechanism |
+|---|---|
+| Run-sheet | `driver_run_sheet(leg)` joins `private.plan_leg` (route order) with request state; exact data only when both sides accepted |
+| Trip GPS | `private.trip_tracking_sessions` / `private.trip_locations` (no client grants); `private.visible_position` applies the "own stop is next" rule; `tracking_for_request` is the party-checked read |
+| Tracking link | `private.tracking_shares` stores only `sha256(token)`; `shared_tracking(token)` is the single anon-executable read |
+| Proof photos | `handoff_photo_key(request, stage)` returns the stored key to the two parties; the API signs a short GET |
+| Preview / radar | hypothetical row inserted in a rolled-back sub-transaction, then evaluated by `private.evaluate_legs`; output is coarsened and throttled per user (`private.preview_throttle`); `bhl.preview` stops side-effect triggers |
+| Instant matching | `AFTER INSERT` triggers on opted-in `delivery_requests` and opted-in `return_legs` call `private.reserve_loop` under `lock_bookings`; errors are swallowed per candidate |
+| Notifications | `AFTER UPDATE` trigger on `delivery_requests` writes `public.notifications` (RLS: recipient reads own); service role `claim_notifications` / `ack_notifications` for a dispatcher |
+| Housekeeping | `refresh_ledger_rollups` wraps `private.purge_expired_ephemeral` (expired trip sessions, old links and notifications) |
+
+Privacy invariants: no new table or function widens what a rival can read; every public function checks `auth.uid()` (the only anon function is the token-gated `shared_tracking`); notification and preview payloads contain zone labels, weights and modelled money, never coordinates or notes.
