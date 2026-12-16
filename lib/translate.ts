@@ -10,10 +10,12 @@ let client: TranslateClient | undefined;
 
 /**
  * Amazon Translate with a graceful offline fallback, so throttling, missing permissions or a
- * cold start never breaks the driver card.
+ * cold start never breaks the driver card. Text only leaves the app for Amazon Translate when
+ * `allowCloud` is set (signed-in callers); anonymous callers get the offline phrasebook.
  */
-export async function translateHandlingNote(text: string, target: LangCode): Promise<TranslateResult> {
+export async function translateHandlingNote(text: string, target: LangCode, allowCloud = false): Promise<TranslateResult> {
   if (target === "en") return { text, source: "fallback" };
+  if (!allowCloud) return { text: fallbackTranslate(text, target), source: "fallback" };
   try {
     client ??= new TranslateClient({ region: process.env.AWS_REGION ?? process.env.AWS_DEFAULT_REGION ?? "us-east-1" });
     const out = await client.send(

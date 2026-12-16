@@ -46,10 +46,12 @@ it("surfaces missing objects and IAM/backend failures without recording success"
   mocks.rpc.mockResolvedValue({ error: { code: "42501" } });
   await expect(verifyAndAttestPhoto(photo, "driver")).rejects.toThrow("Photo attestation failed (42501)");
 });
-it("presigns the exact bucket/key/type for five minutes and generates request-specific keys", async () => {
+it("presigns the exact bucket/key/type/size for five minutes and generates request-specific keys", async () => {
   mocks.sign.mockResolvedValue("synthetic-url");
-  expect(await presignUpload(photo.key, "image/png")).toBe("synthetic-url");
-  expect(mocks.sign.mock.calls[0][1].input).toEqual({ Bucket: "synthetic-private-photos", Key: photo.key, ContentType: "image/png" });
+  expect(await presignUpload(photo.key, "image/png", 1024)).toBe("synthetic-url");
+  expect(mocks.sign.mock.calls[0][1].input).toEqual({
+    Bucket: "synthetic-private-photos", Key: photo.key, ContentType: "image/png", ContentLength: 1024,
+  });
   expect(mocks.sign.mock.calls[0][2]).toEqual({ expiresIn: 300 });
   expect(handoffKey(photo.requestId, "pickup", "image/png")).toMatch(new RegExp(`^handoffs/${photo.requestId}/pickup-[0-9a-f]{12}\\.png$`));
   expect(s3Configured()).toBe(true);

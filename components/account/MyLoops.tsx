@@ -168,9 +168,10 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
   async function translate(r: RequestRow) {
     setBusy(`tr-${r.id}`);
     try {
+      const token = (await backend().auth.getSession()).data?.session?.access_token;
       const res = await fetch("/api/translate", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify({ text: r.handling_note, target: lang }),
       });
       const data = (await res.json()) as { text?: string; error?: string };
@@ -228,7 +229,7 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
       const presign = await fetch("/api/handoff", {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-        body: JSON.stringify({ requestId: r.id, stage, contentType: file.type }),
+        body: JSON.stringify({ requestId: r.id, stage, contentType: file.type, sizeBytes: file.size }),
       });
       const p = (await presign.json()) as { key?: string; uploadUrl?: string; error?: string };
       if (!presign.ok || !p.uploadUrl || !p.key) throw new Error(p.error ?? "Could not prepare the upload");

@@ -13,6 +13,13 @@ export function backend(): BackendClient {
   return browserClient;
 }
 
+/** True only when the backend accepts the bearer token (a well-formed JWT is not enough). */
+export async function tokenIsValid(token: string): Promise<boolean> {
+  if (!backendConfigured()) return false;
+  const { error } = await backendAs(token).from("producer_profiles").select("user_id").limit(1);
+  return !error;
+}
+
 /** Server client that acts as the caller (bearer token), never as service_role. */
 export function backendAs(token: string): BackendClient {
   if (!backendConfigured()) throw new Error("backend_not_configured");

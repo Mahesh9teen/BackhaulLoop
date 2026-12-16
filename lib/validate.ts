@@ -1,6 +1,7 @@
 import { isLangCode, type LangCode } from "./translateCore";
 
 export const MAX_NOTE_LENGTH = 500;
+export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -19,12 +20,15 @@ export function parseTranslateBody(body: unknown): Parsed<{ text: string; target
 export function parseHandoffBody(
   body: unknown,
   allowedTypes: readonly string[],
-): Parsed<{ requestId: string; stage: "pickup" | "delivery"; contentType: string }> {
+): Parsed<{ requestId: string; stage: "pickup" | "delivery"; contentType: string; sizeBytes: number }> {
   const parsed = parseHandoffReference(body);
   if (!parsed.ok) return parsed;
-  const { contentType } = body as Record<string, unknown>;
+  const { contentType, sizeBytes } = body as Record<string, unknown>;
   if (typeof contentType !== "string" || !allowedTypes.includes(contentType)) return fail("Unsupported image type");
-  return { ok: true, value: { ...parsed.value, contentType } };
+  if (typeof sizeBytes !== "number" || !Number.isSafeInteger(sizeBytes) || sizeBytes < 1 || sizeBytes > MAX_PHOTO_BYTES) {
+    return fail(`Photo must be between 1 byte and ${MAX_PHOTO_BYTES} bytes`);
+  }
+  return { ok: true, value: { ...parsed.value, contentType, sizeBytes } };
 }
 
 export function parseHandoffReference(body: unknown): Parsed<{ requestId: string; stage: "pickup" | "delivery" }> {

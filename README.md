@@ -233,6 +233,17 @@ aws logs tail /aws/lambda/<FunctionName> --since 1h --format short
 
 Repeat with `--env preview` and a `-preview` stack name for the preview environment. The function has no public URL, and its role may only `amplifygen3:Connect` to that one backend branch.
 
+## Security and privacy controls
+
+- **Browser hardening:** every page sends a Content-Security-Policy (no framing, no plugins, connections only to the app, configured Amplify backend and configured S3 bucket), HSTS, `nosniff`, a strict referrer policy and a Permissions-Policy limiting geolocation/camera to this origin ([`lib/securityHeaders.ts`](lib/securityHeaders.ts)). `script-src` keeps `'unsafe-inline'` for Next.js bootstrap and the pre-paint theme script; moving to nonces would require fully dynamic rendering. `/api/*` responses are `no-store`.
+- **Handling-note privacy:** `/api/translate` sends text to Amazon Translate only when the bearer token is accepted by the backend. Anonymous callers (including the zero-login simulator) get the offline phrasebook and nothing leaves the app. It is rate limited and capped at 4 KiB.
+- **Abuse limits:** `/api/translate` (30/min) and `/api/handoff` (60/min) are limited per client IP in memory. JSON bodies are streamed with byte caps. This is per server instance, so add an edge/WAF rate rule for hard limits.
+- **Photo uploads:** each five-minute presigned URL is bound to the exact content type and client-declared size (1 byte–10 MiB); S3 metadata is checked again before database attestation. This limits stored object size, but does not inspect image bytes or make uploads immutable.
+- **Data access:** all tables have RLS, exact addresses stay hidden until both sides accept, and the server acts as the caller (never `service_role`) except for the narrowly granted photo attestation.
+- **Supply chain:** CI runs `npm audit --omit=dev --audit-level=high` with read-only workflow permissions. `.env*`, `.secrets/` and `amplify.local.json` are git-ignored; keep the S3 bucket private and restrict CORS to your app origin ([`docs/s3-cors.json`](docs/s3-cors.json)).
+
+Known gaps: rate limits are process-local, not a global quota; add edge/WAF controls. S3 content-type is metadata and does not prove that the bytes are an image. There is no account-deletion or data-export flow, and live GPS/handling notes/photos have no automatic retention policy. Define these before onboarding real customers.
+
 ## Cost
 
 | Service | Cost |

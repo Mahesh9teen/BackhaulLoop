@@ -32,8 +32,13 @@ describe("authenticated photo confirmation", () => {
   it("does not upload or attest for pending/inaccessible requests", async () => {
     mocks.rpc.mockResolvedValue({ data: null, error: { code: "42501" } });
     expect((await PUT(request())).status).toBe(403);
-    expect((await POST(request({ requestId, stage: "pickup", contentType: "image/png" }))).status).toBe(403);
+    expect((await POST(request({ requestId, stage: "pickup", contentType: "image/png", sizeBytes: 1024 }))).status).toBe(403);
     expect(mocks.attest).not.toHaveBeenCalled();
+    expect(mocks.presign).not.toHaveBeenCalled();
+  });
+  it("does not issue an upload URL for a file larger than the server limit", async () => {
+    const response = await POST(request({ requestId, stage: "pickup", contentType: "image/png", sizeBytes: 10 * 1024 * 1024 + 1 }));
+    expect(response.status).toBe(400);
     expect(mocks.presign).not.toHaveBeenCalled();
   });
   it.each([
@@ -54,13 +59,13 @@ describe("authenticated photo confirmation", () => {
   });
   it("surfaces a recording failure after successful object verification", async () => {
     mocks.rpc.mockImplementation((name: string) => Promise.resolve(name === "handoff_context"
-      ? { data: { actor_id: "driver" }, error: null } : { data: null, error: { message: "loading_check_required" } }));
+      ? { data: { actor_id: "driver" }, error: null } : { data: null, error: { code: "P0001", message: "loading_check_required: secret database detail" } }));
     const response = await PUT(request());
     expect(response.status).toBe(409);
-    expect(await response.json()).toEqual({ error: "loading_check_required" });
+    expect(await response.json()).toEqual({ error: "Handoff could not be recorded. Check that the required workflow steps are complete." });
   });
   it("presigns only an unlocked party's allowed image", async () => {
-    const response = await POST(request({ requestId, stage: "pickup", contentType: "image/png" }));
+    const response = await POST(request({ requestId, stage: "pickup", contentType: "image/png", sizeBytes: 1024 }));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ key: "synthetic-key", uploadUrl: "https://synthetic.invalid/upload", expiresInSeconds: 300 });
   });
@@ -75,7 +80,7 @@ describe("authenticated photo confirmation", () => {
   it("rejects malformed JSON and unsupported upload types explicitly", async () => {
     const malformed = new Request("http://localhost/api/handoff", { method: "PUT", headers: { authorization: "Bearer aaa.bbb.ccc" }, body: "{" });
     expect((await PUT(malformed)).status).toBe(400);
-    expect((await POST(request({ requestId, stage: "pickup", contentType: "text/html" }))).status).toBe(400);
+    expect((await POST(request({ requestId, stage: "pickup", contentType: "text/html", sizeBytes: 1024 }))).status).toBe(400);
   });
   it("rejects missing actor context and invalid credentials without storage access", async () => {
     mocks.rpc.mockResolvedValueOnce({ data: {}, error: null }).mockResolvedValueOnce({ data: null, error: { code: "invalid_credential" } });
@@ -87,6 +92,6 @@ describe("authenticated photo confirmation", () => {
     mocks.rpc.mockImplementation((name: string) => Promise.resolve({ data: name === "handoff_context" ? { actor_id: "driver" } : null, error: null }));
     expect((await PUT(request())).status).toBe(502);
     mocks.presign.mockRejectedValue(new Error("storage unavailable"));
-    expect((await POST(request({ requestId, stage: "pickup", contentType: "image/png" }))).status).toBe(502);
+    expect((await POST(request({ requestId, stage: "pickup", contentType: "image/png", sizeBytes: 1024 }))).status).toBe(502);
   });
 });

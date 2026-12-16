@@ -18,11 +18,11 @@ export const handoffKey = (requestId: string, stage: "pickup" | "delivery", cont
 
 export const s3Configured = () => Boolean(process.env.BUCKET_NAME && process.env.BUCKET_REGION);
 
-export async function presignUpload(key: string, contentType: string): Promise<string> {
+export async function presignUpload(key: string, contentType: string, sizeBytes: number): Promise<string> {
   const s3 = new S3Client({ region: process.env.BUCKET_REGION });
   return getSignedUrl(
     s3,
-    new PutObjectCommand({ Bucket: process.env.BUCKET_NAME, Key: key, ContentType: contentType }),
+    new PutObjectCommand({ Bucket: process.env.BUCKET_NAME, Key: key, ContentType: contentType, ContentLength: sizeBytes }),
     { expiresIn: 300 },
   );
 }

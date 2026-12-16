@@ -42,13 +42,15 @@ describe("request validation", () => {
 
   const id = "00000000-0000-0000-0000-0000000000b1";
   it("accepts a valid handoff body", () => {
-    expect(parseHandoffBody({ requestId: id, stage: "pickup", contentType: "image/jpeg" }, ["image/jpeg"]).ok).toBe(true);
+    expect(parseHandoffBody({ requestId: id, stage: "pickup", contentType: "image/jpeg", sizeBytes: 1024 }, ["image/jpeg"]).ok).toBe(true);
   });
 
   it.each([
-    [{ requestId: "nope", stage: "pickup", contentType: "image/jpeg" }, "UUID"],
-    [{ requestId: id, stage: "teleport", contentType: "image/jpeg" }, "stage"],
-    [{ requestId: id, stage: "pickup", contentType: "text/html" }, "image type"],
+    [{ requestId: "nope", stage: "pickup", contentType: "image/jpeg", sizeBytes: 1024 }, "UUID"],
+    [{ requestId: id, stage: "teleport", contentType: "image/jpeg", sizeBytes: 1024 }, "stage"],
+    [{ requestId: id, stage: "pickup", contentType: "text/html", sizeBytes: 1024 }, "image type"],
+    [{ requestId: id, stage: "pickup", contentType: "image/jpeg", sizeBytes: 0 }, "between 1 byte"],
+    [{ requestId: id, stage: "pickup", contentType: "image/jpeg", sizeBytes: 10 * 1024 * 1024 + 1 }, "between 1 byte"],
     ["string", "JSON object"],
   ])("rejects bad handoff body %#", (body, message) => {
     const r = parseHandoffBody(body, ["image/jpeg"]);
