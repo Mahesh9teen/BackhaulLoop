@@ -5,11 +5,17 @@ $root = Split-Path $PSScriptRoot -Parent
 $name = "bhl-sql-test-" + [guid]::NewGuid().ToString("N").Substring(0, 12)
 $pw = "pw"
 
-docker run -d --name $name -e POSTGRES_PASSWORD=$pw pgvector/pgvector:pg17 | Out-Null
+# PostGIS is baked into a local image once (slow, network bound); later runs start in seconds.
+$image = "bhl-sql-test:pg17"
+if (-not (docker images -q $image)) {
+  Write-Host "Building $image (one time, downloads PostGIS)..."
+  docker build -q -t $image -f (Join-Path $PSScriptRoot "sql-test.Dockerfile") $PSScriptRoot | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "Could not build $image" }
+}
+docker run -d --name $name -e POSTGRES_PASSWORD=$pw $image | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "Could not start disposable SQL test container" }
 try {
-  Write-Host "Starting Postgres and installing PostGIS..."
-  docker exec $name bash -c "apt-get update -qq && apt-get install -y -qq postgresql-17-postgis-3 >/dev/null" | Out-Null
+  Write-Host "Starting Postgres..."
   $ready = $false
   1..30 | ForEach-Object {
     if (-not $ready) { docker exec $name pg_isready -U postgres 2>$null | Out-Null; if ($LASTEXITCODE -eq 0) { $ready = $true } else { Start-Sleep 1 } }
