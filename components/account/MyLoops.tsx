@@ -13,6 +13,7 @@ import { HandoffChecks } from "./HandoffChecks";
 import { DeliveryTracking } from "./DeliveryTracking";
 import { HandoffPhotoViewer, HandoffUploader } from "./HandoffEvidence";
 import { ShareTracking } from "./ShareTracking";
+import { FeeEstimate, FeeLine, type FeeRecord } from "./FeeLine";
 import { MATCH_REASONS } from "@/lib/matchReasons";
 import { accessToken } from "@/lib/session";
 
@@ -88,14 +89,16 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [pendingHandoffs, setPendingHandoffs] = useState<Record<string, boolean>>({});
+  const [fees, setFees] = useState<Record<string, FeeRecord>>({});
 
   const load = useCallback(async () => {
     try {
-      const [r, i, b, checks] = await Promise.all([
+      const [r, i, b, checks, feeRows] = await Promise.all([
         backend().from("delivery_requests").select("id,zone_from,zone_to,payload_kg,handling_note,handshake_status,matched_leg_id,owner_id,sender_accepted,driver_accepted,loop_price_usd,handoff_pickup_key,handoff_dropoff_key,require_verified_photos,require_loading_check,require_recipient_code,cancellation_reason,estimated_pickup_at,estimated_delivery_at").order("created_at", { ascending: false }),
         backend().rpc("my_incoming_proposals"),
         backend().rpc("request_board"),
         backend().from("loading_checks").select("request_id"),
+        backend().from("platform_fees").select("request_id,state,fee_usd,sender_fee_usd,driver_fee_usd"),
       ]);
       if (r.error) throw r.error;
       if (i.error) throw i.error;
@@ -105,6 +108,8 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
       setRows(((r.data ?? []) as RequestRow[]).map((item) => ({ ...item, loading_checked: checked.has(item.id) })));
       setIncoming((i.data ?? []) as Incoming[]);
       setBoard((b.data ?? []) as BoardRow[]);
+      // Fee records are informational: a failure here must never hide the loops themselves.
+      setFees(feeRows.error ? {} : Object.fromEntries(((feeRows.data ?? []) as FeeRecord[]).map((fee) => [fee.request_id, fee])));
       setError(null);
     } catch (err) {
       setError(errMessage(err));
@@ -265,6 +270,7 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
             <div className="title">{r.zone_from} → {r.zone_to} · {r.payload_kg} kg <span className={`badge ${STATUS_BADGE[r.handshake_status]}`}>{r.handshake_status.replaceAll("_", " ")}</span></div>
             <div className="meta"><span>{r.handling_note}</span>{r.loop_price_usd != null && <span>loop price ${r.loop_price_usd}</span>}</div>
             {r.estimated_pickup_at && r.estimated_delivery_at && <p className="small muted">Booked estimate: pickup {new Date(r.estimated_pickup_at).toLocaleString()} · delivery {new Date(r.estimated_delivery_at).toLocaleString()}. Not a live arrival prediction.</p>}
+            {fees[r.id] && <FeeLine record={fees[r.id]} role="sender" />}
             <div className="btn-row">
               {r.handshake_status === "pending" && (
                 <button className="btn small" disabled={busy === `find-${r.id}`} onClick={() => findMatches(r.id)}>Find safe matches</button>
@@ -283,7 +289,7 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
             </div>}
             {(r.handshake_status === "pending" ? candidates[r.id] ?? [] : []).map((c) => (
               <div key={c.leg_id} className="callout small" style={{ marginTop: "0.5rem" }}>
-                Safe corridor found · +{c.added_km} km · cargo match {c.cargo_distance.toFixed(2)} · you pay ${c.loop_price} (courier ${c.courier_quote}, save ${c.sender_saves})
+                Safe corridor found · +{c.added_km} km · cargo match {c.cargo_distance.toFixed(2)} · you pay ${c.loop_price} (courier ${c.courier_quote}, save ${c.sender_saves}).<FeeEstimate eachSideBenefitUsd={c.sender_saves} role="sender" />
                 <p>Checks passed: forward direction, vehicle/pool cargo compatibility, {c.remaining_capacity_kg} kg spare capacity, pickup detour {c.pickup_detour_m} m / drop-off {c.dropoff_detour_m} m and requested time bounds.</p>
                 <p>Estimated pickup {new Date(c.estimated_pickup_at).toLocaleString()} · delivery {new Date(c.estimated_delivery_at).toLocaleString()}. Prices and timing are modelled; booking and acceptance recheck eligibility.</p>
                 <div style={{ marginTop: 6 }}>
@@ -305,6 +311,7 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
           <div key={p.request_id} className="loop" style={{ cursor: "default" }}>
             <div className="title">{p.zone_from} → {p.zone_to} · {p.payload_kg} kg</div>
             <div className="meta"><span>you earn ${p.loop_price_usd}</span><span>+{p.added_km} km</span><span className="badge amber">addresses locked until both accept</span></div>
+            <FeeEstimate eachSideBenefitUsd={Number(p.loop_price_usd)} role="driver" />
             {!p.driver_accepted && <button className="btn small primary" disabled={!!busy} onClick={() => act(`dacc-${p.request_id}`, () => backend().rpc("accept_loop", { p_request_id: p.request_id }), "You accepted the loop.")}>Accept Loop</button>}
             {p.handshake_status === "proposed" && <CancelLoopButton requestId={p.request_id} disabled={!!busy} onCancelled={() => void load()} />}
           </div>
@@ -315,6 +322,7 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
             <div className="btn-row" style={{ marginTop: 6 }}>
               <button className="btn small ghost" disabled={busy === `tr-${r.id}`} onClick={() => translate(r)}>Translate to my language</button>
             </div>
+            {fees[r.id] && <FeeLine record={fees[r.id]} role="driver" />}
             {handoffControls(r)}
             {r.handshake_status === "accepted_by_both" && !r.handoff_pickup_key && <CancelLoopButton requestId={r.id} disabled={!!busy || !!pendingHandoffs[r.id]} onCancelled={() => void load()} />}
           </div>

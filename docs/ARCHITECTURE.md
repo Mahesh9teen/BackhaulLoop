@@ -89,6 +89,8 @@ Both functions are revoked from `public` and granted to `service_role` only, so 
 | Preview / radar | hypothetical row inserted in a rolled-back sub-transaction, then evaluated by `private.evaluate_legs`; output is coarsened and throttled per user (`private.preview_throttle`); `bhl.preview` stops side-effect triggers |
 | Instant matching | `AFTER INSERT` triggers on opted-in `delivery_requests` and opted-in `return_legs` call `private.reserve_loop` under `lock_bookings`; errors are swallowed per candidate |
 | Notifications | `AFTER UPDATE` trigger on `delivery_requests` writes `public.notifications` (RLS: recipient reads own); service role `claim_notifications` / `ack_notifications` for a dispatcher |
+| Platform fee | `AFTER UPDATE OF handshake_status` trigger on `delivery_requests` writes `public.platform_fees` (quoted on acceptance, earned on delivery, void on cancel) from the `public.fee_schedules` row in force; `private.fee_split` rounds once on the total and once on the sender share so the shares always add up |
+| Statements | `private.statement_snapshot` aggregates `savings_ledger` + `platform_fees` per business and month (counterparty unnamed); `issue_statement` stores an immutable, numbered, SHA-256-stamped revision under an advisory lock |
 | Housekeeping | `refresh_ledger_rollups` wraps `private.purge_expired_ephemeral` (expired trip sessions, old links and notifications) |
 
 Privacy invariants: no new table or function widens what a rival can read; every public function checks `auth.uid()` (the only anon function is the token-gated `shared_tracking`); notification and preview payloads contain zone labels, weights and modelled money, never coordinates or notes.

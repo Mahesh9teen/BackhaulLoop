@@ -176,3 +176,12 @@ th.num { text-align: right; }
 .status-dot.bad { background: var(--danger); box-shadow: 0 0 0 3px var(--danger-soft); }
 .status-dot.warn { background: var(--warn); box-shadow: 0 0 0 3px var(--warn-soft); }
 .page-img { width: 100%; border-radius: var(--radius-md); max-height: 150px; object-fit: cover; border: 1px solid var(--border); }
+
+/* Statements: print or save as PDF with only the statement on the page. */
+@media print {
+  .sidebar, .topbar, .bottom-nav, .drawer, .drawer-scrim, .page-head, .no-print, .toast-region { display: none !important; }
+  .shell { display: block !important; }
+  .main, .content { margin: 0 !important; padding: 0 !important; max-width: none !important; }
+  .statement-print { border: 0 !important; box-shadow: none !important; background: #fff !important; color: #000 !important; padding: 0 !important; }
+  .statement-print * { color: #000 !important; }
+}

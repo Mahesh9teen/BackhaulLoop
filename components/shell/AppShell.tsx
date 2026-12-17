@@ -11,6 +11,8 @@ import {
   Home,
   LayoutDashboard,
   ListChecks,
+  Receipt,
+  TrendingUp,
   LogIn,
   LogOut,
   Menu,
@@ -59,6 +61,7 @@ const WORKSPACE: NavItem[] = [
   { href: "/dashboard/simulator", label: "Live simulator", icon: Radar, badge: "Live" },
   { href: "/dashboard/studio", label: "Route studio", icon: PenTool, badge: "New" },
   { href: "/dashboard/planner", label: "Feasibility planner", icon: Calculator },
+  { href: "/dashboard/roi", label: "ROI calculator", icon: TrendingUp, badge: "New" },
   { href: "/dashboard/validation", label: "Problem validation", icon: ClipboardCheck },
 ];
 const FLEET: NavItem[] = [
@@ -69,6 +72,7 @@ const FLEET: NavItem[] = [
   { href: "/dashboard/loops", label: "My loops", icon: Repeat2 },
   { href: "/dashboard/operations", label: "Operations", icon: Activity },
   { href: "/dashboard/ledger", label: "Savings ledger", icon: PiggyBank },
+  { href: "/dashboard/statements", label: "Statements", icon: Receipt },
 ];
 const ALL = [...WORKSPACE, ...FLEET];
 

@@ -18,11 +18,13 @@ import {
   PiggyBank,
   Play,
   Radar,
+  Receipt,
   Repeat2,
   Route,
   Search,
   SearchX,
   Sun,
+  TrendingUp,
   Truck,
   type LucideIcon,
 } from "lucide-react";
@@ -47,6 +49,7 @@ const NAV = [
   nav("Live simulator", "/dashboard/simulator", Radar, ["demo", "match", "map"]),
   nav("Route studio", "/dashboard/studio", PenTool, ["canvas", "draw", "pin", "figma", "pan", "zoom"]),
   nav("Feasibility planner", "/dashboard/planner", Calculator, ["schedule", "timing", "cost", "profit"]),
+  nav("ROI calculator", "/dashboard/roi", TrendingUp, ["fee", "pricing", "revenue", "monetization", "profit", "model"]),
   nav("Problem validation", "/dashboard/validation", ClipboardCheck, ["interviews", "research", "pilot", "evidence"]),
   nav("Operations", "/dashboard/operations", Activity, ["deliveries", "status", "overdue", "tracking"]),
   nav("Fleet DNA", "/dashboard/fleet", Truck, ["vehicle", "profile", "van"]),
@@ -55,6 +58,7 @@ const NAV = [
   nav("Run sheet", "/dashboard/run-sheet", ListChecks, ["driver", "stops", "pickup", "gps", "today"]),
   nav("My loops", "/dashboard/loops", Repeat2, ["matches", "handshake", "accept"]),
   nav("Savings ledger", "/dashboard/ledger", PiggyBank, ["money", "history", "earned"]),
+  nav("Statements", "/dashboard/statements", Receipt, ["invoice", "fee", "export", "csv", "monthly", "b2b", "pdf"]),
   nav("Sign in", "/account", LogIn, ["login", "register", "account"]),
 ];
 
