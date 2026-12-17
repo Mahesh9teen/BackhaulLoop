@@ -21,7 +21,6 @@ import {
 import Link from "next/link";
 import { HeroVisual } from "@/components/landing/HeroVisual";
 import { LandingHeader } from "@/components/landing/LandingHeader";
-import { Logo } from "@/components/shell/Logo";
 import { ButtonLink } from "@/components/ui/Button";
 import { Badge, IconChip } from "@/components/ui/primitives";
 import { Reveal } from "@/components/ui/Reveal";
@@ -290,21 +289,6 @@ export default function Home() {
           </div>
         </section>
       </main>
-
-      <footer className="l-footer">
-        <div className="container">
-          <div className="row" style={{ gap: 14 }}>
-            <Logo />
-            <span>Built for the AWS &ldquo;Amplify Your Ideas&rdquo; hackathon.</span>
-          </div>
-          <div className="links">
-            <Link href="/dashboard">Dashboard</Link>
-            <Link href="/dashboard/simulator">Simulator</Link>
-            <Link href="/account">Sign in</Link>
-          </div>
-          <div className="small">Simulator prices and CO₂ figures use illustrative demo assumptions.</div>
-        </div>
-      </footer>
     </div>
   );
 }

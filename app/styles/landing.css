@@ -105,7 +105,3 @@
 .cta-panel h2 { font-size: clamp(1.75rem, 3vw, 2.25rem); letter-spacing: -0.03em; margin-bottom: 16px; }
 .cta-panel p { color: var(--text-2); max-width: 52ch; margin: 0 auto 24px; font-size: 1.05rem; }
 
-.l-footer { border-top: 1px solid var(--border); padding: 36px 0 48px; color: var(--text-3); font-size: 0.85rem; }
-.l-footer .container { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-.l-footer .links { display: flex; gap: 18px; flex-wrap: wrap; }
-.l-footer a { color: var(--text-2); }
