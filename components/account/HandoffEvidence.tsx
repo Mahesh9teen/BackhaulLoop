@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import { assertPhotoMetadata } from "@/lib/handoffEvidence";
 import { authedJson } from "@/lib/session";
+import { PhotoAiCheck } from "./PhotoAiCheck";
 import { errMessage } from "./errors";
 
 type Stage = "pickup" | "delivery";
@@ -93,6 +94,7 @@ export function HandoffPhotoViewer({ requestId, stage }: { requestId: string; st
         <figcaption className="small muted">Recorded {label} photo. It is evidence of what was uploaded, not certified proof of condition.</figcaption>
       </figure>
       : <div><Button type="button" size="sm" loading={busy} onClick={() => void open()}>View {label} photo</Button></div>}
+    <PhotoAiCheck requestId={requestId} stage={stage} />
     {error && <div className="alert" role="alert">{error}</div>}
   </div>;
 }

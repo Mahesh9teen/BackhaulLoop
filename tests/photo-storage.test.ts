@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { handoffKey, presignUpload, presignView, s3Configured, verifyAndAttestPhoto } from "@/lib/s3";
+import { fetchPhotoBytes, handoffKey, PhotoTooLargeError, presignUpload, recordAiPhotoCheck, presignView, s3Configured, verifyAndAttestPhoto } from "@/lib/s3";
 const mocks = vi.hoisted(() => ({ head: vi.fn(), rpc: vi.fn(), client: vi.fn(), sign: vi.fn(), credentials: vi.fn() }));
 vi.mock("@aws-sdk/client-s3", () => ({
   S3Client: class { send = mocks.head; config = { credentials: mocks.credentials }; },
@@ -67,4 +67,34 @@ it("signs a 60-second inline view link whose content type comes from the key, no
   });
   expect(mocks.sign.mock.calls[0][2]).toEqual({ expiresIn: 60 });
   await expect(presignView("handoffs/synthetic/pickup-a.html")).rejects.toThrow("not a viewable image");
+});
+
+const body = (bytes: Uint8Array) => ({ transformToByteArray: async () => bytes });
+it("reads a recorded photo for AI analysis with the format taken from the key", async () => {
+  const bytes = new Uint8Array([1, 2, 3]);
+  mocks.head.mockResolvedValue({ ContentLength: 3, Body: body(bytes) });
+  expect(await fetchPhotoBytes(photo.key, 100)).toEqual({ bytes, format: "png" });
+  expect(mocks.head.mock.calls[0][0].input).toEqual({ Bucket: "synthetic-private-photos", Key: photo.key });
+  mocks.head.mockResolvedValue({ Body: body(bytes) });
+  expect((await fetchPhotoBytes("handoffs/synthetic/pickup-a.jpg", 100)).format).toBe("jpeg");
+});
+it("refuses oversize photos from the declared length or the real bytes, and bodiless or non-image objects", async () => {
+  mocks.head.mockResolvedValue({ ContentLength: 101, Body: body(new Uint8Array(1)) });
+  await expect(fetchPhotoBytes(photo.key, 100)).rejects.toBeInstanceOf(PhotoTooLargeError);
+  mocks.head.mockResolvedValue({ Body: body(new Uint8Array(101)) });
+  await expect(fetchPhotoBytes(photo.key, 100)).rejects.toBeInstanceOf(PhotoTooLargeError);
+  mocks.head.mockResolvedValue({ ContentLength: 1 });
+  await expect(fetchPhotoBytes(photo.key, 100)).rejects.toThrow("no content");
+  await expect(fetchPhotoBytes("handoffs/synthetic/pickup-a.html", 100)).rejects.toThrow("not a viewable image");
+});
+it("saves an AI verdict through the server IAM client and keeps the database error code", async () => {
+  const args = { requestId: photo.requestId, stage: "pickup" as const, key: photo.key, actorId: "driver", verdict: { summary: "ok" }, model: "m" };
+  await recordAiPhotoCheck(args);
+  await mocks.client.mock.calls[0][1].awsCredentialsProvider();
+  expect(mocks.credentials).toHaveBeenCalled();
+  expect(mocks.rpc).toHaveBeenCalledWith("record_ai_photo_check", {
+    p_request_id: photo.requestId, p_stage: "pickup", p_key: photo.key, p_actor_id: "driver", p_verdict: { summary: "ok" }, p_model: "m",
+  });
+  mocks.rpc.mockResolvedValue({ error: { code: "54000" } });
+  await expect(recordAiPhotoCheck(args)).rejects.toMatchObject({ code: "54000" });
 });

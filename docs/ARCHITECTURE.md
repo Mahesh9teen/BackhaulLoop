@@ -54,6 +54,7 @@ Rivals and signed-out visitors can only call `request_board()` (zone labels) or 
 | `PUT /api/handoff` | Bearer JWT | HEADs the uploaded object, attests it with the server IAM role, then records the handoff |
 | `GET /api/handoff?requestId&stage` | Bearer JWT | looks up the recorded key through `handoff_photo_key` (parties only) and returns a 60-second inline presigned GET |
 | `GET /api/track/[token]` | bearer link | calls the anon-executable `shared_tracking` RPC; uniform 404 for any invalid token; `no-store`, `noindex` |
+| `POST /api/ai-cargo` | Bearer JWT | `mode:"describe"`: cargo-trait suggestion (Bedrock, or offline rules when AI is off); `mode:"photo"`: advisory verdict on one recorded handoff photo, gated by `ai_photo_context`, written by the server role via `record_ai_photo_check`; 20/min per IP, 4 KiB cap, 30 photo checks per business per day |
 | `GET /api/health` | none | queries the database; used by the keep-alive workflow |
 
 `record_handoff()` validates the S3 key format (`handoffs/<request-id>/(pickup|delivery)-<id>.<ext>`) so a client can't register an arbitrary object. Presigned PUT URLs sign `Content-Length` and `Content-Type`, so S3 rejects a body of a different size or type; object metadata is still re-checked before attestation. Add a bucket lifecycle rule for abandoned uploads.
@@ -95,3 +96,9 @@ Both functions are revoked from `public` and granted to `service_role` only, so 
 | Housekeeping | `refresh_ledger_rollups` wraps `private.purge_expired_ephemeral` (expired trip sessions, old links and notifications) |
 
 Privacy invariants: no new table or function widens what a rival can read; every public function checks `auth.uid()` (the only anon function is the token-gated `shared_tracking`); notification and preview payloads contain zone labels, weights and modelled money, never coordinates or notes.
+## AI copilot (migration `20261217300001`)
+
+- `ai_photo_checks` holds one advisory verdict per recorded photo (RLS: the two parties read, nobody writes from the client; 90-day retention in `purge_expired_ephemeral`).
+- `ai_photo_context` (authenticated) proves the caller is a party and returns the recorded key, declared weight, any cached verdict and today's usage; `record_ai_photo_check` (service role only) re-checks party, key match, JSON shape and the 30/24h cap.
+- `lib/aiServer.ts` is the only Bedrock caller (Converse, temperature 0, 25 s timeout, model from `AI_MODEL_ID`). `lib/aiCargo.ts` and `lib/aiPhoto.ts` own prompts, strict parsing and the raise-only guardrails; everything downstream treats the model as untrusted text.
+- Advisory only: no matching, attestation, ledger, fee or payment code reads an AI result.

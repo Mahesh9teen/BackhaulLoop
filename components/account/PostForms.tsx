@@ -17,6 +17,8 @@ import { errMessage } from "./errors";
 import { CooperativePicker } from "./Cooperatives";
 import { CorridorRadarPreview, type RadarTripInput } from "./CorridorRadar";
 import { FeasibilityPreview, type FeasibilityInput } from "./FeasibilityPreview";
+import { CargoCopilot } from "./CargoCopilot";
+import type { CargoAdvice } from "@/lib/aiCargo";
 
 const SAMPLE_ROUTE: MapPt[] = [offsetKm(1.6, 3.3), offsetKm(4.0, 2.9), offsetKm(6.4, 2.1), offsetKm(8.6, 1.6)].map((p) => project(p));
 
@@ -134,6 +136,9 @@ export function PostRequest({ onPosted }: { onPosted: () => void }) {
   const [dropoff, setDropoff] = useState<MapPt | null>(null);
   const [cargo, setCargo] = useState("bread");
   const [note, setNote] = useState(CARGO_PRESETS.bread.note);
+  // Traits the user confirmed from the cargo copilot replace the preset profile until reverted.
+  const [custom, setCustom] = useState<CargoAdvice | null>(null);
+  const profile = custom ? custom.profile : CARGO_PRESETS[cargo].profile;
   const [fields, setFields] = useState<Fields>({ payload: "15", handling: "10", compartment: "any" });
   const { busy, error, ok, run } = useSubmit(onPosted, "Delivery posted", "Couldn't post your delivery");
 
@@ -144,11 +149,11 @@ export function PostRequest({ onPosted }: { onPosted: () => void }) {
     if (Boolean(start) !== Boolean(end) || (start && end && new Date(start) > new Date(end))) return null;
     if (fields.due && end && new Date(end) > new Date(fields.due)) return null;
     return {
-      pickup: pointWkt(unproject(...pickup)), dropoff: pointWkt(unproject(...dropoff)), payloadKg: payload, cargoProfile: vectorLiteral(CARGO_PRESETS[cargo].profile),
+      pickup: pointWkt(unproject(...pickup)), dropoff: pointWkt(unproject(...dropoff)), payloadKg: payload, cargoProfile: vectorLiteral(profile),
       volumeM3: volume, requiredCompartment: fields.compartment || "any", pickupWindowStart: isoOrNull(start), pickupWindowEnd: isoOrNull(end),
       deliveryDueAt: isoOrNull(fields.due), handlingMinutes: handling, cooperativeId: fields.cooperative || null,
     };
-  }, [fields, pickup, dropoff, cargo]);
+  }, [fields, pickup, dropoff, profile]);
 
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -166,7 +171,7 @@ export function PostRequest({ onPosted }: { onPosted: () => void }) {
         require_recipient_code: f.get("recipient") === "on",
         instant_match: f.get("instant") === "on",
         handling_note: note.trim(),
-        cargo_profile: vectorLiteral(CARGO_PRESETS[cargo].profile),
+        cargo_profile: vectorLiteral(profile),
         ...(f.get("due") ? { delivery_due_at: new Date(String(f.get("due"))).toISOString() } : {}),
         pickup_window_start: f.get("pickup-start") ? new Date(String(f.get("pickup-start"))).toISOString() : null,
         pickup_window_end: f.get("pickup-end") ? new Date(String(f.get("pickup-end"))).toISOString() : null,
@@ -184,7 +189,7 @@ export function PostRequest({ onPosted }: { onPosted: () => void }) {
       <div className="grid-2">
         <div className="field">
           <label htmlFor="cargo">Cargo</label>
-          <select id="cargo" value={cargo} onChange={(e) => { setCargo(e.target.value); setNote(CARGO_PRESETS[e.target.value].note); }}>
+          <select id="cargo" value={cargo} onChange={(e) => { setCargo(e.target.value); setNote(CARGO_PRESETS[e.target.value].note); setCustom(null); }}>
             {Object.entries(CARGO_PRESETS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
           </select>
         </div>
@@ -193,6 +198,7 @@ export function PostRequest({ onPosted }: { onPosted: () => void }) {
           <input id="payload" name="payload" type="number" min={0.5} max={2000} step={0.5} defaultValue={15} required />
         </div>
       </div>
+      <CargoCopilot applied={custom} onApply={(advice) => { setCustom(advice); setNote(advice.handlingNote); }} onRevert={() => { setCustom(null); setNote(CARGO_PRESETS[cargo].note); }} />
       <div className="grid-2">
         <div className="field"><label htmlFor="request-volume">Cargo volume (m³, optional)</label><input id="request-volume" name="volume" type="number" min={0.001} max={100} step={0.001} /><span className="small muted">Required for matching volume-limited trips or configured bays; unknown volume is not zero.</span></div>
         <div className="field"><label htmlFor="request-compartment">Required separate bay</label><select id="request-compartment" name="compartment"><option value="any">Any compatible bay / legacy unconfigured trip</option><option value="ambient">Separate ambient bay</option><option value="chilled">Separate chilled bay</option></select></div>

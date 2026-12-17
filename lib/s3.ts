@@ -52,3 +52,29 @@ export async function verifyAndAttestPhoto(photo: ReturnType<typeof parseEvidenc
   });
   if (result.error) throw new Error(`Photo attestation failed (${result.error.code})`);
 }
+
+export class PhotoTooLargeError extends Error {}
+
+const FORMAT: Record<(typeof ALLOWED_IMAGE_TYPES)[number], "jpeg" | "png" | "webp"> = { "image/jpeg": "jpeg", "image/png": "png", "image/webp": "webp" };
+
+/** Reads one recorded proof photo for AI analysis, refusing anything over `maxBytes` before or while downloading. */
+export async function fetchPhotoBytes(key: string, maxBytes: number): Promise<{ bytes: Uint8Array; format: "jpeg" | "png" | "webp" }> {
+  const format = FORMAT[imageTypeForKey(key)];
+  const s3 = new S3Client({ region: process.env.BUCKET_REGION });
+  const object = await s3.send(new GetObjectCommand({ Bucket: process.env.BUCKET_NAME, Key: key }));
+  if (typeof object.ContentLength === "number" && object.ContentLength > maxBytes) throw new PhotoTooLargeError();
+  if (!object.Body) throw new Error("The photo has no content.");
+  const bytes = await object.Body.transformToByteArray();
+  if (bytes.byteLength > maxBytes) throw new PhotoTooLargeError();
+  return { bytes, format };
+}
+
+/** Writes an advisory AI verdict with the server's IAM role; the caller was already verified by the API route. */
+export async function recordAiPhotoCheck(args: { requestId: string; stage: "pickup" | "delivery"; key: string; actorId: string; verdict: unknown; model: string }) {
+  const s3 = new S3Client({ region: process.env.BUCKET_REGION });
+  const service = createClient(process.env.AMPLIFY_BACKEND_URL!, { awsCredentialsProvider: () => s3.config.credentials() });
+  const result = await service.rpc("record_ai_photo_check", {
+    p_request_id: args.requestId, p_stage: args.stage, p_key: args.key, p_actor_id: args.actorId, p_verdict: args.verdict, p_model: args.model,
+  });
+  if (result.error) throw Object.assign(new Error(`AI check could not be saved (${result.error.code})`), { code: result.error.code });
+}
