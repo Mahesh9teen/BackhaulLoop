@@ -12,7 +12,8 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:sql": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-sql.ps1",
-    "smoke:local": "node scripts/smoke-local.mjs"
+    "smoke:local": "node scripts/smoke-local.mjs",
+    "smoke:preview": "node scripts/smoke-preview.mjs"
   },
   "dependencies": {
     "@aws-amplifygen3/auth-js": "^1.0.0",

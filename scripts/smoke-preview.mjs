@@ -1,0 +1,237 @@
+// Synthetic end-to-end test against a DEPLOYED preview: real sign-ups, real S3 uploads, real API routes.
+// Creates clearly labelled SYNTHETIC accounts and records that remain in the target environment.
+// Usage: APP_URL=https://... BACKEND_URL=https://... PUBLISHABLE_KEY=... node scripts/smoke-preview.mjs
+import { createClient } from "@aws-amplifygen3/backend-client-js";
+
+const { APP_URL: app, BACKEND_URL: backend, PUBLISHABLE_KEY: key } = process.env;
+if (!app || !backend || !key) throw new Error("Set APP_URL, BACKEND_URL and PUBLISHABLE_KEY");
+
+const stamp = Date.now();
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+let failures = 0;
+const check = (ok, label, detail = "") => {
+  console.log(`${ok ? "PASS" : "FAIL"}  ${label}${ok || !detail ? "" : `  -> ${detail}`}`);
+  if (!ok) failures++;
+};
+const section = (title) => console.log(`\n== ${title}`);
+const short = (value) => JSON.stringify(value)?.slice(0, 160);
+
+async function user(name, business) {
+  const client = createClient(backend, key, { auth: { authMode: "token" } });
+  const email = `synthetic-${name}-${stamp}@example.com`, password = "correct-horse-battery";
+  const up = await client.auth.signUp.email({ email, password, name });
+  if (up.error) throw new Error(`sign-up ${name}: ${short(up.error)}`);
+  const inn = await client.auth.signIn.email({ email, password });
+  if (inn.error) throw new Error(`sign-in ${name}: ${short(inn.error)}`);
+  const made = await client.from("producer_profiles").insert({ business_name: `SYNTHETIC ${business} ${stamp}`, vehicle_type: "ambient_van", preferred_lang: "es" });
+  if (made.error) throw new Error(`profile ${name}: ${short(made.error)}`);
+  const session = await client.auth.getSession();
+  return { client, token: session.data.session.access_token, name };
+}
+const rpc = (u, fn, args = {}) => u.client.rpc(fn, args);
+const api = async (u, path, init = {}) => {
+  const response = await fetch(`${app}${path}`, { ...init, headers: { ...(u ? { authorization: `Bearer ${u.token}` } : {}), ...(init.body ? { "content-type": "application/json" } : {}), ...init.headers } });
+  const body = await response.json().catch(() => ({}));
+  return { status: response.status, body, headers: response.headers };
+};
+
+const VEHICLE = "[0.3,0.6,0.6,0.6,0.3,0.2,0.5,0.4]", CARGO = "[0,0.6,0.6,0.4,0.1,0.8,0.6,0.8]";
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+const wkt = (lng, lat) => `SRID=4326;POINT(${lng} ${lat})`;
+const nowIso = () => new Date().toISOString();
+let lastPublish = 0;
+async function publish(driver, legId, session) {
+  await sleep(Math.max(0, lastPublish + 5600 - Date.now()));
+  const result = await rpc(driver, "publish_trip_location", { p_leg_id: legId, p_session_id: session, p_latitude: 39.7425, p_longitude: -104.99, p_accuracy_m: 10, p_observed_at: nowIso() });
+  lastPublish = Date.now();
+  return result;
+}
+async function uploadEvidence(u, requestId, stage) {
+  const presign = await api(u, "/api/handoff", { method: "POST", body: JSON.stringify({ requestId, stage, contentType: "image/png", sizeBytes: PNG.length }) });
+  if (presign.status !== 200) return { presign };
+  const put = await fetch(presign.body.uploadUrl, { method: "PUT", headers: { "content-type": "image/png" }, body: PNG });
+  if (!put.ok) return { presign, put };
+  return { presign, put, confirm: await api(u, "/api/handoff", { method: "PUT", body: JSON.stringify({ requestId, stage, key: presign.body.key }) }) };
+}
+
+console.log(`Target: ${app}\nStamp: ${stamp}`);
+const [sender, sender2, driver, rival] = [await user("sender", "sender"), await user("sender2", "sender two"), await user("driver", "driver"), await user("rival", "rival")];
+check(true, "four synthetic businesses signed up and created profiles");
+
+section("Post a trip, preview and radar");
+const leg = await driver.client.from("return_legs").insert({
+  route: "SRID=4326;LINESTRING(-105.00 39.74, -104.96 39.75, -104.92 39.76)", max_detour_meters: 800, capacity_kg: 100,
+  cargo_profile: VEHICLE, depart_at: new Date(Date.now() + 3600_000).toISOString(), average_speed_kph: 30,
+}).select("id").single();
+check(!leg.error && leg.data?.id, "driver posts a return trip", short(leg.error));
+const legId = leg.data?.id;
+
+const preview = await rpc(sender, "preview_request_feasibility", { p_pickup: wkt(-104.99, 39.7425), p_dropoff: wkt(-104.95, 39.7525), p_payload_kg: 10, p_cargo_profile: CARGO });
+check(!preview.error && preview.data?.safe_matches >= 1, "feasibility preview finds the posted trip", short(preview.error ?? preview.data));
+check(!/added_km|estimated_|delivery_km|latitude/.test(JSON.stringify(preview.data)), "preview exposes no distances, timings or coordinates");
+const none = await rpc(sender, "preview_request_feasibility", { p_pickup: wkt(-104.95, 39.7525), p_dropoff: wkt(-104.99, 39.7425), p_payload_kg: 10, p_cargo_profile: CARGO });
+check(none.data?.safe_matches === 0 && none.data?.rejections?.some((r) => r.reason === "backtracking"), "a reversed delivery is explained as backtracking");
+const leftover = await sender.client.from("delivery_requests").select("id");
+check(!leftover.error && (leftover.data ?? []).length === 0, "previews persisted nothing");
+
+section("Instant matching and the blind handshake");
+const strict = { require_verified_photos: true, require_loading_check: true, require_recipient_code: true };
+const r1 = await sender.client.from("delivery_requests").insert({ pickup: wkt(-104.99, 39.7425), dropoff: wkt(-104.95, 39.7525), payload_kg: 10, handling_note: "SYNTHETIC secret note one", cargo_profile: CARGO, instant_match: true, ...strict }).select("id").single();
+// RETURNING reports the row as inserted; the instant-match trigger updates it afterwards, so read it back.
+const r1State = await sender.client.from("delivery_requests").select("handshake_status,matched_leg_id,sender_accepted,driver_accepted").eq("id", r1.data?.id).single();
+check(!r1.error && r1State.data?.handshake_status === "proposed" && r1State.data?.matched_leg_id === legId && !r1State.data.sender_accepted && !r1State.data.driver_accepted, "an instant request is proposed the moment it is posted, with nobody auto-accepted", short(r1.error ?? r1State.data));
+const r2 = await sender2.client.from("delivery_requests").insert({ pickup: wkt(-104.98, 39.745), dropoff: wkt(-104.94, 39.755), payload_kg: 10, handling_note: "SYNTHETIC secret note two", cargo_profile: CARGO, ...strict }).select("id,handshake_status").single();
+check(!r2.error && r2.data?.handshake_status === "pending", "a request without the opt-in waits", short(r2.error ?? r2.data));
+const [id1, id2] = [r1.data?.id, r2.data?.id];
+
+const radar = await rpc(driver, "corridor_radar_for_leg", { p_leg_id: legId });
+check(radar.data?.count === 1 && !/latitude|pickup|secret|added_km/.test(JSON.stringify(radar.data)), "the radar shows the waiting delivery as zone, weight and rounded money only", short(radar.error ?? radar.data));
+const radarPre = await rpc(rival, "corridor_radar_preview", { p_route: "SRID=4326;LINESTRING(-105.00 39.74, -104.96 39.75, -104.92 39.76)", p_max_detour_meters: 800, p_capacity_kg: 50, p_cargo_profile: VEHICLE, p_depart_at: new Date(Date.now() + 7200_000).toISOString() });
+check(!radarPre.error && radarPre.data?.count >= 1, "a not-yet-posted trip previews the same waiting delivery", short(radarPre.error ?? radarPre.data));
+const rivalTrips = await rival.client.from("return_legs").select("id");
+check((rivalTrips.data ?? []).length === 0, "the radar preview persisted no trip");
+
+const proposed = await rpc(sender2, "propose_loop", { p_request_id: id2, p_leg_id: legId });
+check(!proposed.error, "the second sender proposes manually", short(proposed.error));
+const sheetBefore = await rpc(driver, "driver_run_sheet", { p_leg_id: legId });
+const locked = sheetBefore.data?.stops ?? [];
+check(locked.length === 4 && locked.every((s) => s.unlocked === false && !("latitude" in s) && !("handling_note" in s)), "before acceptance every stop is zone-only", short(sheetBefore.error ?? locked.length));
+
+for (const [who, id] of [[sender, id1], [driver, id1], [sender2, id2], [driver, id2]]) {
+  const accepted = await rpc(who, "accept_loop", { p_request_id: id });
+  if (accepted.error) check(false, `accept ${who.name}`, short(accepted.error));
+}
+const status = await sender.client.from("delivery_requests").select("id,handshake_status").in("id", [id1, id2]);
+check((status.data ?? []).every((r) => r.handshake_status === "accepted_by_both"), "both loops are accepted by both sides", short(status.data));
+
+section("Privacy against a rival");
+const rivalRows = await rival.client.from("delivery_requests").select("id,pickup");
+check((rivalRows.data ?? []).length === 0, "a rival reads zero requests");
+for (const [fn, args] of [["driver_run_sheet", { p_leg_id: legId }], ["tracking_for_request", { p_request_id: id1 }], ["handoff_photo_key", { p_request_id: id1, p_stage: "pickup" }], ["create_tracking_share", { p_request_id: id1 }]]) {
+  const result = await rpc(rival, fn, args);
+  check(result.error != null, `a rival cannot call ${fn}`);
+}
+const rivalNotes = await rival.client.from("notifications").select("id");
+check((rivalNotes.data ?? []).length === 0, "a rival reads no notifications");
+
+section("Run-sheet and trip-level GPS");
+const sheet = await rpc(driver, "driver_run_sheet", { p_leg_id: legId });
+const stops = sheet.data?.stops ?? [];
+check(stops.length === 4 && stops[0].request_id === id1 && stops[0].stage === "pickup" && stops[0].state === "next", "stops are in route order with R1 pickup next", short(sheet.error ?? stops.map((s) => `${s.stage}:${s.state}`)));
+check(stops.every((s) => s.unlocked) && typeof stops[0].latitude === "number" && stops[0].handling_note === "SYNTHETIC secret note one", "accepted stops carry exact coordinates and notes");
+const early = await rpc(driver, "start_trip_tracking", { p_leg_id: legId });
+check(!early.error, "the driver starts one trip-level GPS share", short(early.error));
+const tripSession = early.data;
+const published = await publish(driver, legId, tripSession);
+check(!published.error, "the driver publishes a position", short(published.error));
+const burst = await rpc(driver, "publish_trip_location", { p_leg_id: legId, p_session_id: tripSession, p_latitude: 39.7425, p_longitude: -104.99, p_accuracy_m: 10, p_observed_at: nowIso() });
+check(burst.error != null, "an immediate second position is rate limited");
+const seenBy1 = await rpc(sender, "tracking_for_request", { p_request_id: id1 });
+check(seenBy1.data?.position?.source === "trip", "the sender whose stop is next sees the van", short(seenBy1.error ?? seenBy1.data));
+const seenBy2 = await rpc(sender2, "tracking_for_request", { p_request_id: id2 });
+check(seenBy2.data?.position === null, "the other sender cannot follow the van", short(seenBy2.error ?? seenBy2.data));
+
+section("Shareable tracking link");
+const share = await rpc(sender, "create_tracking_share", { p_request_id: id1 });
+const token = share.data?.token;
+check(/^[0-9a-f]{64}$/.test(token ?? ""), "the sender gets a 256-bit link token", short(share.error));
+const code = (await rpc(sender, "issue_recipient_code", { p_request_id: id1 })).data;
+check(/^[0-9a-f]{12}$/.test(code ?? ""), "the sender gets a private recipient code");
+const publicView = await api(null, `/api/track/${token}`);
+const text = JSON.stringify(publicView.body);
+check(publicView.status === 200 && publicView.body.status === "awaiting_pickup" && publicView.body.position?.source === "trip", "the recipient link works with no sign-in and shows the van", short(publicView));
+check(!/SYNTHETIC|secret|payload|pickup_latitude/.test(text) && !text.includes(code), "the public view hides names, notes, weight, pickup and the code");
+check(publicView.headers.get("cache-control") === "no-store" && /noindex/.test(publicView.headers.get("x-robots-tag") ?? ""), "the API answer is no-store and noindex");
+const page = await fetch(`${app}/track/${token}`, { redirect: "manual" });
+check(page.status === 200 && page.headers.get("referrer-policy") === "no-referrer", "the tracking page is served with no-referrer");
+const bad = await api(null, `/api/track/${"0".repeat(64)}`);
+check(bad.status === 404 && bad.body.status === "not_found", "an unknown token is a uniform 404");
+
+section("Loading check, verified photos and S3 size binding");
+const early2 = await uploadEvidence(driver, id1, "pickup");
+check(early2.confirm?.status === 409, "pickup confirmation is refused until the loading checklist is done", short(early2.confirm));
+const checklist = await rpc(driver, "record_loading_check", { p_request_id: id1, p_vehicle_checked: true, p_secured: true, p_separation_checked: true });
+check(!checklist.error, "the driver records the loading checklist", short(checklist.error));
+const oversize = await api(driver, "/api/handoff", { method: "POST", body: JSON.stringify({ requestId: id1, stage: "pickup", contentType: "image/png", sizeBytes: 20 * 1024 * 1024 }) });
+check(oversize.status === 400, "an oversize upload is refused before a URL is issued");
+const wrongType = await api(driver, "/api/handoff", { method: "POST", body: JSON.stringify({ requestId: id1, stage: "pickup", contentType: "text/html", sizeBytes: 10 }) });
+check(wrongType.status === 400, "a non-image upload is refused");
+const stranger = await api(rival, "/api/handoff", { method: "POST", body: JSON.stringify({ requestId: id1, stage: "pickup", contentType: "image/png", sizeBytes: 10 }) });
+check(stranger.status === 403, "a rival cannot get an upload URL");
+const sized = await api(driver, "/api/handoff", { method: "POST", body: JSON.stringify({ requestId: id1, stage: "pickup", contentType: "image/png", sizeBytes: 100 }) });
+const wrongSize = sized.body.uploadUrl ? await fetch(sized.body.uploadUrl, { method: "PUT", headers: { "content-type": "image/png" }, body: PNG }) : { status: "no-url", ok: true };
+check(!wrongSize.ok, "S3 rejects a body whose size differs from the signed size", `status ${wrongSize.status}`);
+
+const pickup = await uploadEvidence(driver, id1, "pickup");
+check(pickup.confirm?.status === 200 && pickup.confirm.body.status === "accepted_by_both", "pickup photo is uploaded, verified in S3 and recorded", short(pickup.confirm ?? pickup.put ?? pickup.presign));
+const view = await api(sender, `/api/handoff?requestId=${id1}&stage=pickup`);
+check(view.status === 200 && typeof view.body.url === "string", "the sender gets an inline photo link", short(view));
+if (view.body.url) {
+  const image = await fetch(view.body.url);
+  const bytes = Buffer.from(await image.arrayBuffer());
+  check(image.status === 200 && image.headers.get("content-type") === "image/png" && bytes.equals(PNG), "the link serves exactly the uploaded image as image/png");
+}
+const stolen = await api(rival, `/api/handoff?requestId=${id1}&stage=pickup`);
+check(stolen.status === 403, "a rival cannot get a photo link");
+const missing = await api(sender, `/api/handoff?requestId=${id1}&stage=delivery`);
+check(missing.status === 404, "no link exists for a stage without a photo");
+const anonView = await api(null, `/api/handoff?requestId=${id1}&stage=pickup`);
+check(anonView.status === 401, "signed-out visitors cannot request photo links");
+
+section("Stop progress and sender privacy while serving other stops");
+const after = await rpc(driver, "driver_run_sheet", { p_leg_id: legId });
+check(after.data?.stops?.[0]?.state === "done" && after.data?.next?.request_id === id2, "pickup is done and the next stop moves to the other sender", short(after.error ?? after.data?.next));
+const aboard = await rpc(sender, "tracking_for_request", { p_request_id: id1 });
+check(aboard.data?.position === null && aboard.data?.pickup_recorded === true, "a sender whose load is aboard cannot follow the van to another sender");
+await publish(driver, legId, tripSession);
+const approaching = await rpc(sender2, "tracking_for_request", { p_request_id: id2 });
+check(approaching.data?.position?.source === "trip", "the next sender now sees the van approach", short(approaching.data));
+
+section("Cancellation, delivery, recipient code and ledger");
+const cancelled = await rpc(sender2, "cancel_loop", { p_request_id: id2, p_reason: "SYNTHETIC test cancellation" });
+check(!cancelled.error, "the second sender cancels before pickup", short(cancelled.error));
+await publish(driver, legId, tripSession);
+const delivering = await rpc(sender, "tracking_for_request", { p_request_id: id1 });
+check(delivering.data?.position?.source === "trip", "with the other load gone, the first sender's delivery is next and the van is visible again", short(delivering.data));
+const delivery = await uploadEvidence(driver, id1, "delivery");
+check(delivery.confirm?.status === 200 && delivery.confirm.body.status === "accepted_by_both", "delivery photo is recorded; the loop is not complete without the code", short(delivery.confirm));
+const ledgerEarly = await sender.client.from("savings_ledger").select("id");
+check((ledgerEarly.data ?? []).length === 0, "no ledger credit before recipient confirmation");
+const wrong = await rpc(driver, "confirm_recipient_code", { p_request_id: id1, p_code: "000000000000" });
+check(wrong.data?.ok === false && wrong.data?.error === "invalid_recipient_code", "a wrong recipient code is rejected", short(wrong.data));
+const right = await rpc(driver, "confirm_recipient_code", { p_request_id: id1, p_code: code });
+check(right.data?.ok === true && right.data?.status === "delivered", "the correct code completes the delivery", short(right.error ?? right.data));
+const ledger = await sender.client.from("savings_ledger").select("id,role");
+const driverLedger = await driver.client.from("savings_ledger").select("id,role");
+check((ledger.data ?? []).length === 1 && (driverLedger.data ?? []).length === 1, "each business is credited exactly once", short([ledger.data, driverLedger.data]));
+const ended = await api(null, `/api/track/${token}`);
+check(ended.body.status === "delivered" && ended.body.position === null, "the public link shows delivered and no van position", short(ended.body));
+const tripState = await rpc(driver, "trip_tracking_for_leg", { p_leg_id: legId });
+check(tripState.data?.sharing === false && tripState.data?.position === null, "server-side trip GPS ended when the last accepted load finished", short(tripState.data));
+
+section("Notifications outbox");
+const senderNotes = await sender.client.from("notifications").select("kind,payload");
+const kinds = new Set((senderNotes.data ?? []).map((n) => n.kind));
+check(["loop_proposed", "loop_accepted", "loop_confirmed", "pickup_recorded", "delivered"].every((k) => kinds.has(k)) || ["loop_proposed", "loop_confirmed", "delivered"].every((k) => kinds.has(k)), "the sender received the proposal, confirmation and delivery notifications", short([...kinds]));
+check(!/latitude|secret|pickup_key/.test(JSON.stringify(senderNotes.data)), "notification payloads carry no addresses or notes");
+const driverNotes = await driver.client.from("notifications").select("kind,payload");
+const dKinds = new Set((driverNotes.data ?? []).map((n) => n.kind));
+check(dKinds.has("loop_proposed") && dKinds.has("cancelled"), "the driver was told about the proposals and the cancellation", short([...dKinds]));
+check((driverNotes.data ?? []).some((n) => n.payload?.instant === true), "the instant-match proposal is marked as instant");
+const marked = await rpc(driver, "mark_notifications_read", {});
+check(!marked.error && marked.data >= 1, "notifications can be marked read", short(marked.error ?? marked.data));
+const claim = await rpc(driver, "claim_notifications", { p_limit: 5 });
+check(claim.error != null, "only the service role can claim outbox rows");
+
+section("API hardening");
+const translate = await api(sender, "/api/translate", { method: "POST", body: JSON.stringify({ text: "Keep upright", target: "es" }) });
+check(translate.status === 200 && typeof translate.body.text === "string", `translate works for a signed-in user (source: ${translate.body.source})`);
+const anonTranslate = await api(null, "/api/translate", { method: "POST", body: JSON.stringify({ text: "Keep upright", target: "es" }) });
+check(anonTranslate.status === 200 && anonTranslate.body.source === "fallback", "anonymous translation uses only the offline phrasebook");
+const huge = await api(null, "/api/translate", { method: "POST", body: JSON.stringify({ text: "x".repeat(6000), target: "es" }) });
+check(huge.status === 413, "an oversized body is rejected with 413");
+const headers = (await fetch(`${app}/`)).headers;
+check(/frame-ancestors 'none'/.test(headers.get("content-security-policy") ?? "") && headers.get("x-frame-options") === "DENY", "pages send the CSP and X-Frame-Options");
+
+console.log(failures === 0 ? "\nAll preview checks passed." : `\n${failures} check(s) failed.`);
+process.exit(failures === 0 ? 0 : 1);
