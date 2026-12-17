@@ -1,4 +1,4 @@
-export type NotificationKind = "loop_proposed" | "loop_accepted" | "loop_confirmed" | "pickup_recorded" | "delivered" | "cancelled";
+export type NotificationKind = "loop_proposed" | "loop_accepted" | "loop_confirmed" | "pickup_recorded" | "delivered" | "cancelled" | "test";
 
 export interface AppNotification {
   id: string;
@@ -11,7 +11,7 @@ export interface AppNotification {
   payload: Record<string, unknown>;
 }
 
-const KINDS: readonly NotificationKind[] = ["loop_proposed", "loop_accepted", "loop_confirmed", "pickup_recorded", "delivered", "cancelled"];
+const KINDS: readonly NotificationKind[] = ["loop_proposed", "loop_accepted", "loop_confirmed", "pickup_recorded", "delivered", "cancelled", "test"];
 const record = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 export function parseNotifications(value: unknown): AppNotification[] {
@@ -45,6 +45,8 @@ export function describeNotification(n: AppNotification): { title: string; body:
       return { title: "Delivered", body: `${route} is complete and the savings ledger was credited.` };
     case "cancelled":
       return { title: "A loop was cancelled", body: `${route}${typeof n.payload.reason === "string" && n.payload.reason ? `: ${n.payload.reason}` : "."}` };
+    case "test":
+      return { title: "Test notification", body: "Your notification channels are working." };
   }
 }
 

@@ -59,6 +59,7 @@ export function NotificationBell() {
     </button>
     <Modal open={open} onClose={() => setOpen(false)} title="Notifications" description="Matches, acceptances, pickups and deliveries. Zone labels only, never addresses."
       footer={<>
+        <Link href="/dashboard/notifications" className="btn ghost" onClick={() => setOpen(false)}>Email and browser alerts</Link>
         <Button variant="ghost" onClick={() => setOpen(false)}>Close</Button>
         <Button variant="primary" disabled={unread === 0} onClick={() => void markAllRead()}>Mark all read</Button>
       </>}>

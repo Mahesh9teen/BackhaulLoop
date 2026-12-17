@@ -11,6 +11,7 @@ import {
   Home,
   LayoutDashboard,
   ListChecks,
+  MailCheck,
   Receipt,
   TrendingUp,
   LogIn,
@@ -73,6 +74,7 @@ const FLEET: NavItem[] = [
   { href: "/dashboard/operations", label: "Operations", icon: Activity },
   { href: "/dashboard/ledger", label: "Savings ledger", icon: PiggyBank },
   { href: "/dashboard/statements", label: "Statements", icon: Receipt },
+  { href: "/dashboard/notifications", label: "Notifications", icon: MailCheck },
 ];
 const ALL = [...WORKSPACE, ...FLEET];
 

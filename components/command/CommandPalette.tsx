@@ -11,6 +11,7 @@ import {
   Link2,
   ListChecks,
   LogIn,
+  MailCheck,
   Moon,
   PackagePlus,
   PanelLeftClose,
@@ -58,6 +59,7 @@ const NAV = [
   nav("Run sheet", "/dashboard/run-sheet", ListChecks, ["driver", "stops", "pickup", "gps", "today"]),
   nav("My loops", "/dashboard/loops", Repeat2, ["matches", "handshake", "accept"]),
   nav("Savings ledger", "/dashboard/ledger", PiggyBank, ["money", "history", "earned"]),
+  nav("Notifications", "/dashboard/notifications", MailCheck, ["email", "push", "alerts", "browser", "settings"]),
   nav("Statements", "/dashboard/statements", Receipt, ["invoice", "fee", "export", "csv", "monthly", "b2b", "pdf"]),
   nav("Sign in", "/account", LogIn, ["login", "register", "account"]),
 ];

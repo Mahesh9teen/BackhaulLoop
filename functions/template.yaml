@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: BackhaulLoop nightly job (re-match waiting deliveries, rebuild CO2 and savings rollups)
+Description: BackhaulLoop background jobs (nightly re-match and rollups; per-minute notification dispatcher)
 
 Parameters:
   BackendUrl:
@@ -8,7 +8,28 @@ Parameters:
     Description: BackendUrl from `aws amplifygen3 backend info --env <env> --output json`
   BranchArn:
     Type: String
-    Description: BranchArn from the same command; the only backend this function may connect to
+    Description: BranchArn from the same command; the only backend these functions may connect to
+  AppUrl:
+    Type: String
+    Default: ''
+    Description: Public https URL of the app, used for links in emails (required to deploy the notification dispatcher)
+  SesFromAddress:
+    Type: String
+    Default: ''
+    Description: Sender address for email notifications. It must be a verified Amazon SES identity; leave empty to disable email
+  VapidPublicKey:
+    Type: String
+    Default: ''
+    Description: VAPID public key for Web Push (the same value the app is built with as VAPID_PUBLIC_KEY); leave empty to disable push
+  VapidPrivateKey:
+    Type: String
+    NoEcho: true
+    Default: ''
+    Description: VAPID private key. Stored as a Lambda environment variable; move it to Secrets Manager before production use
+  VapidSubject:
+    Type: String
+    Default: ''
+    Description: VAPID subject, a mailto - or https URL identifying you to push services
 
 Resources:
   NightlyRematch:
@@ -34,7 +55,41 @@ Resources:
           Properties:
             ScheduleExpression: cron(0 2 * * ? *)
 
+  NotificationDispatcher:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: notification-dispatcher/
+      Handler: index.handler
+      Runtime: nodejs24.x
+      Architectures: [arm64]
+      MemorySize: 256
+      Timeout: 55
+      Environment:
+        Variables:
+          AMPLIFY_BACKEND_URL: !Ref BackendUrl
+          APP_URL: !Ref AppUrl
+          SES_FROM_ADDRESS: !Ref SesFromAddress
+          VAPID_PUBLIC_KEY: !Ref VapidPublicKey
+          VAPID_PRIVATE_KEY: !Ref VapidPrivateKey
+          VAPID_SUBJECT: !Ref VapidSubject
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: amplifygen3:Connect
+              Resource: !Ref BranchArn
+            - Effect: Allow
+              Action: ses:SendEmail
+              Resource: !Sub 'arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/*'
+      Events:
+        EveryMinute:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: rate(1 minute)
+
 Outputs:
   FunctionName:
     Description: Use with `aws lambda invoke` and `aws logs tail`
     Value: !Ref NightlyRematch
+  DispatcherFunctionName:
+    Description: Notification dispatcher; use with `aws lambda invoke` and `aws logs tail`.
+    Value: !Ref NotificationDispatcher
