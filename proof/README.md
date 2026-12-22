@@ -26,3 +26,5 @@ Restart your coding agent, then ask it to do real Amplify work in this repo, for
 | `05-amplify-console-plan.png` | the Amplify console showing the **Basic** plan |
 
 Redact account IDs and tokens before committing.
+
+A redacted transcript of the real commands (skill install check, `aws amplifygen3` app get/deploy/logs, a failed deploy diagnosed and fixed, and the successful deploy) is in [`agent-toolkit-session-log.md`](agent-toolkit-session-log.md). The PNG screenshots above still need to be captured from your own terminal and console.

@@ -8,7 +8,7 @@ Built for the AWS Builder Center **"Amplify Your Ideas"** hackathon · category 
 |---|---|
 | **Who it's for** | Urban farms, sourdough micro-bakeries, florists, coffee roasters, creameries and independent cafés |
 | **Problem hypothesis** | Some small producers may have spare return-trip capacity while nearby businesses need deliveries with specific handling and address-privacy requirements. Frequency, costs and willingness to pay still need customer validation. |
-| **Preview app** | [Open BackhaulLoop](https://preview-7u7s--backhaulloop.amplify.app) (the simulator needs no login; production is not deployed) |
+| **Live app** | [Production](https://backhaulloop.amplify.app) · [Preview](https://preview-7u7s--backhaulloop.amplify.app) (the simulator needs no login; the full smoke test has only been run against preview) |
 | **Demo video** | `<add link>` · **Article** `<add link>` |
 
 > The simulator's prices, savings and CO₂ numbers use illustrative assumptions (see [`lib/economics.ts`](lib/economics.ts)), not market quotes.
@@ -21,7 +21,7 @@ Use the [customer interview guide and pilot protocol](docs/VALIDATION.md) to col
 
 The guide also includes falsifiable experiment gates, an evidence register, fair alternative comparisons, pricing/contribution break-even rules, funnel uncertainty and stop rules. Its advanced technical matrix separates sequential/synchronised SQL evidence from still-unverified production load, real scheduling and recovery behaviour. These are validation methods, not fabricated customer results.
 
-The linked preview has a connected backend and private S3 photo storage. A synthetic live smoke test passed sign-up/sign-in, profile isolation, matching, mutual acceptance/address privacy, pickup and delivery photo uploads, delivery completion and separate positive ledger credits. Anonymous photo reads and unapproved browser upload origins were denied. Local lint, types, 114 unit tests, configured coverage, production build and real SQL integration tests also passed. See the [technical verification record](docs/VALIDATION.md#technical-verification-record) for scope and remaining checks. Production, Amazon Translate permissions and the nightly Lambda were not deployed or verified in this work. Labelled synthetic accounts, records and test images remain in preview; S3 can incur AWS charges.
+The linked preview has a connected backend and private S3 photo storage. A synthetic live smoke test passed sign-up/sign-in, profile isolation, matching, mutual acceptance/address privacy, pickup and delivery photo uploads, delivery completion and separate positive ledger credits. Anonymous photo reads and unapproved browser upload origins were denied. Local lint, types, 114 unit tests, configured coverage, production build and real SQL integration tests also passed. See the [technical verification record](docs/VALIDATION.md#technical-verification-record) for scope and remaining checks. Production answers HTTP 200 and `/api/health` reports the backend up, but the synthetic smoke test was not run against it; Amazon Translate permissions and the nightly Lambda were not deployed or verified in this work. Labelled synthetic accounts, records and test images remain in preview; S3 can incur AWS charges.
 
 ## What it does
 

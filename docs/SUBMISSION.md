@@ -9,7 +9,7 @@ Source of truth: the official [Amplify Your Ideas page](https://builder.aws.com/
 | 1 | **Agent Toolkit proof**: the Amplify skill installed *and used to build the app* | ⚠️ you must do this | `aws agent-toolkit add-skill --skill-name aws-amplify`, then build/deploy with your coding agent and save screenshots in [`proof/`](../proof/README.md). The CLI (2.43.7) is installed on this machine, but the skill install needs your AWS sign-in. |
 | 2 | **Deployed on AWS Amplify, free tier** | ⚠️ you must do this | `aws login` → `aws amplifygen3 deploy` → `aws amplifygen3 deploy --env production`. Needs your AWS account. |
 | 3 | **Live public URL** | ⚠️ after deploy | Put it in the README; set the `LIVE_URL` repo variable so the keep-alive workflow runs. |
-| 4 | **GitHub repo + README** | ✅ ready | Push this folder to a **new public** repo (see "Original work"). |
+| 4 | **GitHub repo + README** | ✅ done | Public repo [Mahesh9teen/BackhaulLoop](https://github.com/Mahesh9teen/BackhaulLoop); first commit 2026-12-10 (after the Dec 7 launch). Keep `main` pushed. |
 | 5 | **Demo video < 3 min** | ⚠️ you must record | Script: [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md). |
 | 6 | **Article 500+ words** (6 sections) | ✅ drafted | [`ARTICLE.md`](ARTICLE.md) covers all six sections. Fill the `<…>` placeholders after deploying and publish on Builder Center. |
 | 7 | **One category tag** | ✅ decided | `#commercial-potential` |

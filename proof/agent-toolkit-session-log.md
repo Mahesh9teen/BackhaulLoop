@@ -1,0 +1,93 @@
+# Agent Toolkit proof: session log (2026-12-22)
+
+Real terminal output from this machine and AWS account. The account ID is redacted as `<ACCOUNT_ID>`. Screenshots listed in [README.md](README.md) should be captured from the same commands.
+
+## 1. CLI and Agent Toolkit (`01-cli-version`)
+
+```
+> aws --version
+aws-cli/2.43.7 Python/3.14.10 Windows/11 exe/AMD64
+
+> aws agent-toolkit help      # shows add-skill and the other Agent Toolkit commands
+> aws amplifygen3 help        # "Build, deploy, and manage web apps on Amplify."
+```
+
+## 2. Amplify skill installed (`02-add-skill`)
+
+```
+> aws agent-toolkit add-skill --skill-name aws-amplify
+  aws-amplify is already installed (v3) at C:\Users\mahes\.agents\skills\aws-amplify.
+  aws-amplify is already installed (v3) at C:\Users\mahes\.claude\skills\aws-amplify.
+  aws-amplify is already installed (v3) at C:\Users\mahes\.cursor\skills\aws-amplify.
+  aws-amplify is already installed (v3) at C:\Users\mahes\.openclaw\skills\aws-amplify.
+```
+
+The skill was first installed on 2026-12-14 (`SKILL.md` modified 14-12-2026 15:01).
+
+## 3. Coding agent using the skill with `aws amplifygen3` (`03-agent-uses-skill`)
+
+Sign-in: `aws login` completed; profile `default` now uses `arn:aws:iam::<ACCOUNT_ID>:root` credentials.
+
+```
+> aws amplifygen3 app get
+App overview
+  App name:         backhaulloop
+  Install command:  npm ci
+  Build command:    npx @aws-amplifygen3/adapter-nextjs
+  Backend  Status:  READY   (BCU-hours this month: 2.26)
+  ENVIRONMENT  BRANCH         MAX CAPACITY (BCU)  AUTH
+  preview      source-upload  1                   set
+  production   production     1                   set
+  Firewall:  Secured by default
+  preview     PREVIEW     https://preview-7u7s--backhaulloop.amplify.app
+  production  PRODUCTION  https://backhaulloop.amplify.app
+```
+
+### Deploy attempt 1 failed; diagnosed with `aws amplifygen3 logs get`
+
+```
+> aws amplifygen3 deploy
+DeploymentID byyvghp4fh created in Environment preview!
+  OK Migrations applied (0 applied, 15 skipped)
+  OK Built in 14s
+  X Deployment failed. (StatusReasonCode: OUTPUT_DIRECTORY_NOT_FOUND)
+  Routing rules contain 1 rule(s) the edge would not serve: routingRules.routes[58].path
+
+> aws amplifygen3 logs get --log-type deployment --deployment-id byyvghp4fh --app backhaulloop --env preview
+```
+
+Root cause, reproduced locally with `npx @aws-amplifygen3/adapter-nextjs`:
+- `@aws-amplifygen3/adapter-nextjs` 1.1.1 was published on 2026-12-21. It emits `routes[58]` with backslash paths such as `account.segments\_tree.segment.rsc.html`, which the edge rejects.
+- Version 1.1.0 produces 72 routes with no backslash paths.
+- The build command in `amplify.jsonc` was unpinned (`npx @aws-amplifygen3/adapter-nextjs`), so it picked up the broken release.
+
+Fix: pin `"build": "npx --yes @aws-amplifygen3/adapter-nextjs@1.1.0"` in `amplify.jsonc`.
+
+### Deploy attempt 2 succeeded (`04-deploy-output`)
+
+```
+> aws amplifygen3 deploy
+Deploying to App "backhaulloop"
+OK Files uploaded in 2.9s
+DeploymentID r0n1do5bjm created in Environment preview!
+  Visit:    https://preview-7u7s--backhaulloop.amplify.app
+  OK Migrations applied in 24s (0 applied, 15 skipped)
+  OK Built in 11s
+  OK Deployed in 8.3s
+  OK Deployment succeeded! (46s)
+OK Backend READY on branch source-upload: no new migrations, 15 already applied; /health answers 200 after 1s
+OK https://preview-7u7s--backhaulloop.amplify.app answers 200 after 10s
+```
+
+Post-deploy checks:
+
+```
+> curl https://preview-7u7s--backhaulloop.amplify.app/api/health
+{"ok":true,"backend":"up","checkedAt":"2026-12-22T12:58:17.307Z"}
+> GET /dashboard/simulator  -> 200
+> GET https://backhaulloop.amplify.app/  (production) -> 200, /api/health {"ok":true,"backend":"up"}
+```
+
+## Still needs a human (`05-amplify-console-plan.png`)
+
+Screenshot the Amplify console showing the **Basic** plan, and screenshot the terminals for steps 1–4 above.
