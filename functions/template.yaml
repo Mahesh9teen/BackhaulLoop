@@ -12,7 +12,7 @@ Parameters:
   AppUrl:
     Type: String
     Default: ''
-    Description: Public https URL of the app, used for links in emails (required to deploy the notification dispatcher)
+    Description: Public https URL of the app, used for links in emails. Leave empty to skip deploying the per-minute notification dispatcher (keeps the free-plan database idle)
   SesFromAddress:
     Type: String
     Default: ''
@@ -30,6 +30,9 @@ Parameters:
     Type: String
     Default: ''
     Description: VAPID subject, a mailto - or https URL identifying you to push services
+
+Conditions:
+  EnableDispatcher: !Not [!Equals [!Ref AppUrl, '']]
 
 Resources:
   NightlyRematch:
@@ -57,6 +60,7 @@ Resources:
 
   NotificationDispatcher:
     Type: AWS::Serverless::Function
+    Condition: EnableDispatcher
     Properties:
       CodeUri: notification-dispatcher/
       Handler: index.handler
@@ -91,5 +95,6 @@ Outputs:
     Description: Use with `aws lambda invoke` and `aws logs tail`
     Value: !Ref NightlyRematch
   DispatcherFunctionName:
+    Condition: EnableDispatcher
     Description: Notification dispatcher; use with `aws lambda invoke` and `aws logs tail`.
     Value: !Ref NotificationDispatcher

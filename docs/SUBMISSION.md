@@ -6,12 +6,12 @@ Source of truth: the official [Amplify Your Ideas page](https://builder.aws.com/
 
 | # | Requirement | Status | What's left for you |
 |---|---|---|---|
-| 1 | **Agent Toolkit proof**: the Amplify skill installed *and used to build the app* | ⚠️ you must do this | `aws agent-toolkit add-skill --skill-name aws-amplify`, then build/deploy with your coding agent and save screenshots in [`proof/`](../proof/README.md). The CLI (2.43.7) is installed on this machine, but the skill install needs your AWS sign-in. |
-| 2 | **Deployed on AWS Amplify, free tier** | ⚠️ you must do this | `aws login` → `aws amplifygen3 deploy` → `aws amplifygen3 deploy --env production`. Needs your AWS account. |
-| 3 | **Live public URL** | ⚠️ after deploy | Put it in the README; set the `LIVE_URL` repo variable so the keep-alive workflow runs. |
+| 1 | **Agent Toolkit proof**: the Amplify skill installed *and used to build the app* | ⚠️ screenshots left | Skill `aws-amplify` v3 is installed and was used for real `aws amplifygen3` deploys; the redacted transcript is in [`proof/agent-toolkit-session-log.md`](../proof/agent-toolkit-session-log.md). Still capture the 5 PNG screenshots listed in [`proof/README.md`](../proof/README.md). |
+| 2 | **Deployed on AWS Amplify, free tier** | ✅ done | Preview and production both deployed (production deployment `b0kbawrncn`). The nightly Lambda stack `backhaulloop-functions-production` is live. Screenshot the console's Basic plan for the proof. |
+| 3 | **Live public URL** | ✅ done | https://backhaulloop.amplify.app (HTTP 200, `/api/health` up). Still set the `LIVE_URL` repo variable (GitHub → Settings → Variables) so the keep-alive workflow runs. |
 | 4 | **GitHub repo + README** | ✅ done | Public repo [Mahesh9teen/BackhaulLoop](https://github.com/Mahesh9teen/BackhaulLoop); first commit 2026-12-10 (after the Dec 7 launch). Keep `main` pushed. |
 | 5 | **Demo video < 3 min** | ⚠️ you must record | Script: [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md). |
-| 6 | **Article 500+ words** (6 sections) | ✅ drafted | [`ARTICLE.md`](ARTICLE.md) covers all six sections. Fill the `<…>` placeholders after deploying and publish on Builder Center. |
+| 6 | **Article 500+ words** (6 sections) | ⚠️ publish it | [`ARTICLE.md`](ARTICLE.md) is final (about 1,150 words, all six sections, real URLs). Add the video link, then publish on Builder Center with the tag. |
 | 7 | **One category tag** | ✅ decided | `#commercial-potential` |
 | 8 | **Original, unpublished work** | ✅ | The app was built fresh after launch (Dec 7). Create a new repo; don't reuse older repos. |
 
@@ -49,10 +49,10 @@ These are claims in the project brief that turned out to be wrong or incomplete 
 
 ## Before you submit
 
-- [ ] New public GitHub repo, first commit after Dec 7, 2026
+- [x] New public GitHub repo, first commit after Dec 7, 2026
 - [ ] `proof/` contains the Agent Toolkit screenshots (skill installed **and** used)
-- [ ] Production URL loads in an incognito window with no login
-- [ ] Nightly Lambda deployed (`sam deploy`) and a manual `aws lambda invoke` returned a result
+- [x] Production URL loads in an incognito window with no login
+- [x] Nightly Lambda deployed (`sam deploy`) and a manual `aws lambda invoke` returned a result
 - [ ] Sign-up/sign-in works on the production URL
 - [ ] Posted a return leg + request, matched, accepted both sides, uploaded photos (S3 + CORS working)
 - [ ] `LIVE_URL` repo variable set; keep-alive workflow ran once

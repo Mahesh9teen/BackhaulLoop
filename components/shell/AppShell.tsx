@@ -10,6 +10,7 @@ import {
   Command as CommandIcon,
   Home,
   LayoutDashboard,
+  LifeBuoy,
   ListChecks,
   MailCheck,
   Receipt,
@@ -48,6 +49,7 @@ import { useStoredState } from "@/lib/useStoredState";
 import { useAccount } from "./AccountProvider";
 import { Logo } from "./Logo";
 import { NotificationBell } from "./NotificationBell";
+import { PageHelpButton } from "./PageHelp";
 import { ThemeToggle } from "./ThemeToggle";
 
 interface NavItem {
@@ -64,6 +66,7 @@ const WORKSPACE: NavItem[] = [
   { href: "/dashboard/planner", label: "Feasibility planner", icon: Calculator },
   { href: "/dashboard/roi", label: "ROI calculator", icon: TrendingUp, badge: "New" },
   { href: "/dashboard/validation", label: "Problem validation", icon: ClipboardCheck },
+  { href: "/dashboard/help", label: "Help center", icon: LifeBuoy },
 ];
 const FLEET: NavItem[] = [
   { href: "/dashboard/fleet", label: "Fleet DNA", icon: Truck },
@@ -262,6 +265,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="grow" />
           <SearchButton />
           <NotificationBell />
+          <PageHelpButton />
           {configured && ready && !user && <Badge tone="amber" dot>Guest</Badge>}
           <Dropdown
             label="Account menu"

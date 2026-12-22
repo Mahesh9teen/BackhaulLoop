@@ -1,12 +1,12 @@
 # BackhaulLoop: filling every empty return trip on AWS Amplify
 
-*Draft for Builder Center · tag `#commercial-potential`. Replace the `<…>` placeholders after you deploy, and keep the claims you can still stand behind.*
+*Built for the AWS Builder Center "Amplify Your Ideas" hackathon · tag `#commercial-potential`.*
 
 ## 1. Overview of the build
 
-BackhaulLoop matches an empty delivery van's drive home with another small business's waiting delivery along the exact same road. It is a Next.js app on the new AWS Amplify. The Amplify backend gives me managed Better Auth, PostgreSQL 17 and a PostgREST-compatible data API. Around that sit Amazon S3 (crate-condition photos), Amazon Translate (handling notes for drivers who read a different language) and an AWS Lambda that runs every night: it proposes safe loops for deliveries still waiting and rebuilds the CO₂ and savings rollups.
+BackhaulLoop matches an empty delivery van's drive home with another small business's waiting delivery along the exact same road. It is a Next.js app on the new AWS Amplify. The Amplify backend gives me managed Better Auth, PostgreSQL 17 and a PostgREST-compatible data API. Around that sit Amazon S3 (crate-condition photos), Amazon Translate (handling notes for drivers who read a different language) and an AWS Lambda that runs every night (deployed to production and invoked once; with an empty production database it correctly reported zero proposals): it proposes safe loops for deliveries still waiting and rebuilds the CO₂ and savings rollups.
 
-You can try it without an account at `<live URL>`: five pre-seeded neighbourhood businesses (a farm, a bakery, a florist, a roaster and a creamery) start with red dashed empty return legs. One click on *Run Cooperative Match* turns them into green pooled loops and shows the money saved, the empty kilometres put to work and the CO₂ avoided. In the seeded scenario that is four loops, $32.61 saved, 16.5 km and 3.6 kg of CO₂ (illustrative pricing assumptions, listed in the repo). Real accounts let producers draw a return route, post a delivery, accept a loop and upload photos.
+You can try it without an account at https://backhaulloop.amplify.app: five pre-seeded neighbourhood businesses (a farm, a bakery, a florist, a roaster and a creamery) start with red dashed empty return legs. One click on *Run Cooperative Match* turns them into green pooled loops and shows the money saved, the empty kilometres put to work and the CO₂ avoided. In the seeded scenario that is four loops, $32.61 saved, 16.5 km and 3.6 kg of CO₂ (illustrative pricing assumptions, listed in the repo). Real accounts let producers draw a return route, post a delivery, accept a loop and upload photos. A built-in help center, with a guide for every page, community guidelines, an FAQ and a glossary, is one keypress away: press `?` on any page.
 
 ## 2. Why it matters
 
@@ -33,6 +33,7 @@ Use the **`aws-amplify` skill in the AWS Agent Toolkit** (`aws agent-toolkit add
 * **Build the no-login simulator first.** Judges and users see the value in ten seconds without creating an account.
 * **Check every service's free tier separately.** The Amplify plan doesn't cover the S3 bucket or Translate, and Basic backends pause after seven idle days, so I added a keep-warm workflow that queries the database.
 * **Give scheduled jobs the least privilege.** The nightly Lambda has no public URL and can connect to one backend branch; its two SQL functions are `service_role`-only. I also hid the neighbourhood totals until three businesses contribute, because "anonymous" numbers from a tiny network can still expose one competitor.
+* **Pin the tools your deploy runs.** A deploy that worked on Monday failed on Tuesday with `OUTPUT_DIRECTORY_NOT_FOUND`: my build command ran `npx @aws-amplifygen3/adapter-nextjs`, and a new release published the night before generated a routing rule with backslash paths that the edge refuses to serve. The deployment log (`aws amplifygen3 logs get`) pointed at the rule, I reproduced it locally by diffing the generated manifest across versions, and pinning `@1.1.0` fixed it. Unpinned `npx` in a build step is a hidden dependency.
 * **Next time:** email the overnight proposals (Amazon SES) and use real map tiles.
 
 ## 6. What it costs to run
@@ -47,4 +48,4 @@ Use the **`aws-amplify` skill in the AWS Agent Toolkit** (`aws agent-toolkit add
 
 That is roughly **$0 per month** for a demo, with S3 and Translate falling back to pennies after their free tiers. If it outgrows Basic, Amplify Pro is $20 per month.
 
-**Links:** live app `<URL>` · code `<GitHub URL>` · demo `<video URL>`
+**Links:** live app https://backhaulloop.amplify.app · code https://github.com/Mahesh9teen/BackhaulLoop · demo `<video URL>` (add after you upload the video)

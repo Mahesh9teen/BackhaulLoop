@@ -13,6 +13,7 @@ const LINKS = [
   ["How it works", "#how"],
   ["Architecture", "#architecture"],
   ["Pricing", "#pricing"],
+  ["Help", "/dashboard/help"],
 ] as const;
 
 export function LandingHeader() {

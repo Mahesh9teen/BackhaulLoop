@@ -172,6 +172,17 @@ th.num { text-align: right; }
 .progress { height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
 .progress > span { display: block; height: 100%; border-radius: inherit; background: var(--grad-brand); transition: width 0.6s var(--ease); }
 .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--text-3); }
+
+/* ---------- Help center ---------- */
+.help-section { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1.1rem; }
+.help-h { margin: 0 0 4px; font-size: 0.78rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-3); }
+.help-list { margin: 0; padding-left: 1.15rem; display: grid; gap: 6px; font-size: 0.88rem; color: var(--text-2); }
+.help-item { padding: 10px 0; border-top: 1px solid var(--border); }
+.help-item:first-child { border-top: 0; padding-top: 0; }
+.help-item > summary { cursor: pointer; font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.help-item[open] > summary { margin-bottom: 8px; }
+.help-item > .stack, .help-item > p { margin-top: 8px; }
+@media (max-width: 900px) { .help-grid { grid-template-columns: minmax(0, 1fr); } }
 .status-dot.ok { background: var(--success); box-shadow: 0 0 0 3px var(--success-soft); }
 .status-dot.bad { background: var(--danger); box-shadow: 0 0 0 3px var(--danger-soft); }
 .status-dot.warn { background: var(--warn); box-shadow: 0 0 0 3px var(--warn-soft); }

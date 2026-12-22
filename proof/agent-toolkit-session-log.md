@@ -91,3 +91,25 @@ Post-deploy checks:
 ## Still needs a human (`05-amplify-console-plan.png`)
 
 Screenshot the Amplify console showing the **Basic** plan, and screenshot the terminals for steps 1–4 above.
+
+## 5. Production deploy and nightly Lambda (2026-12-22)
+
+```
+> aws amplifygen3 deploy --env production
+DeploymentID b0kbawrncn created in Environment production!
+  Visit:    https://backhaulloop.amplify.app
+  OK Built in 21s
+  OK Deployed in 12s
+  OK Deployment succeeded! (44s)
+OK Backend READY on branch production: no new migrations, 15 already applied; /health answers 200 after 1s
+
+> sam deploy ... --stack-name backhaulloop-functions-production
+Successfully created/updated stack - backhaulloop-functions-production in us-east-1
+  (NightlyRematch function + NightlyRematchNightly schedule, ENABLED, cron(0 2 * * ? *))
+
+> aws lambda invoke --function-name backhaulloop-functions-production-NightlyRematch-<suffix> ...
+{"StatusCode": 200}
+{"rematch":{"legs_closed":0,"loops_proposed":0,"sender_saves_usd":0,"requests_considered":0},"rollups":{"network_months":0,"business_months":0}}
+```
+
+The zero counts are expected: the production database has no data yet.

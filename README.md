@@ -21,7 +21,7 @@ Use the [customer interview guide and pilot protocol](docs/VALIDATION.md) to col
 
 The guide also includes falsifiable experiment gates, an evidence register, fair alternative comparisons, pricing/contribution break-even rules, funnel uncertainty and stop rules. Its advanced technical matrix separates sequential/synchronised SQL evidence from still-unverified production load, real scheduling and recovery behaviour. These are validation methods, not fabricated customer results.
 
-The linked preview has a connected backend and private S3 photo storage. A synthetic live smoke test passed sign-up/sign-in, profile isolation, matching, mutual acceptance/address privacy, pickup and delivery photo uploads, delivery completion and separate positive ledger credits. Anonymous photo reads and unapproved browser upload origins were denied. Local lint, types, 114 unit tests, configured coverage, production build and real SQL integration tests also passed. See the [technical verification record](docs/VALIDATION.md#technical-verification-record) for scope and remaining checks. Production answers HTTP 200 and `/api/health` reports the backend up, but the synthetic smoke test was not run against it; Amazon Translate permissions and the nightly Lambda were not deployed or verified in this work. Labelled synthetic accounts, records and test images remain in preview; S3 can incur AWS charges.
+The linked preview has a connected backend and private S3 photo storage. A synthetic live smoke test passed sign-up/sign-in, profile isolation, matching, mutual acceptance/address privacy, pickup and delivery photo uploads, delivery completion and separate positive ledger credits. Anonymous photo reads and unapproved browser upload origins were denied. Local lint, types, 114 unit tests, configured coverage, production build and real SQL integration tests also passed. See the [technical verification record](docs/VALIDATION.md#technical-verification-record) for scope and remaining checks. Production answers HTTP 200 and `/api/health` reports the backend up, but the synthetic smoke test was not run against it. The nightly Lambda is deployed to production (stack `backhaulloop-functions-production`) and one manual invocation succeeded; production has no data yet, so it proposed nothing. Amazon Translate permissions were not deployed or verified in this work. Labelled synthetic accounts, records and test images remain in preview; S3 can incur AWS charges.
 
 ## What it does
 
@@ -45,6 +45,7 @@ The linked preview has a connected backend and private S3 photo storage. A synth
 | `/dashboard/roi` | **ROI calculator**: interactive unit economics for sender, driver and platform, including the platform fee and its split | none |
 | `/dashboard/validation` | **Problem validation**: private interview/pilot/repeat-use experiments, frozen gates, evidence strength and uncertainty | required |
 | `/dashboard/fleet` · `routes` · `deliveries` · `loops` · `ledger` | The real producer workflow (same Better Auth + RLS calls as before) | required |
+| `/dashboard/help` | **Help center**: a guide for every page, getting-started paths, community guidelines, FAQ, glossary and shortcuts, with search. Press `?` on any page (or use the topbar help button) for that page's guide | none |
 | `/dashboard/statements` | **Statements**: monthly B2B statements with the platform fee, immutable once issued, CSV export and print / PDF | required |
 | `/dashboard/run-sheet` | **Driver run-sheet**: accepted pickups/drop-offs in route order, per-stop evidence, one GPS share for the whole trip | required |
 | `/track/[token]` | **Recipient tracking**: status, destination-area map and delivery code from a sender-issued, revocable link | link only |
@@ -280,7 +281,7 @@ Then connect the extras:
 
 ### Nightly Lambda
 
-[`functions/nightly-rematch`](functions/nightly-rematch) runs every night at 02:00 UTC (EventBridge Scheduler) and calls the two service-role-only SQL functions. Deploy it **after** the app, because `aws amplifygen3 deploy` is what applies the migration that creates those functions. It needs the [AWS SAM CLI](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html).
+[`functions/nightly-rematch`](functions/nightly-rematch) runs every night at 02:00 UTC (EventBridge Scheduler) and calls the two service-role-only SQL functions. `sam deploy` creates only the nightly function by default. The per-minute notification dispatcher in the same template is created only when you pass `AppUrl=<https URL>`, so an unconfigured deploy never wakes the database every minute. Deploy it **after** the app, because `aws amplifygen3 deploy` is what applies the migration that creates those functions. It needs the [AWS SAM CLI](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html).
 
 ```bash
 aws amplifygen3 backend info --env production --output json     # note BackendUrl and BranchArn
