@@ -156,6 +156,9 @@ select t.assert(t.raises($$select public.driver_run_sheet('30000000-0000-0000-00
 -- 6. Trip-level GPS: one share, visible only while a sender's load is next or aboard -----------------------------------
 select t.as_user('ops-driver');
 select t.assert(t.raises($$select public.start_trip_tracking('30000000-0000-0000-0000-0000000000a2')$$, 'accepted_load_required'), 'a driver cannot share a trip they do not own');
+select t.as_user('ops-sender');
+select t.assert((public.tracking_for_request('30000000-0000-0000-0000-0000000000b1')->>'driver_sharing')::boolean = false, 'before the driver shares, the sender is told the driver is not active');
+select t.as_user('ops-driver');
 select public.start_trip_tracking('30000000-0000-0000-0000-0000000000a1') as trip_session \gset
 select public.publish_trip_location('30000000-0000-0000-0000-0000000000a1', :'trip_session', 47.601, -122.395, 12, clock_timestamp()) is not null as published \gset
 select t.assert(:'published'::boolean, 'the driver publishes a trip position');
@@ -172,6 +175,12 @@ select public.accept_loop('30000000-0000-0000-0000-0000000000b2');
 select t.as_user('ops-sender2');
 select public.accept_loop('30000000-0000-0000-0000-0000000000b2');
 select t.assert((public.tracking_for_request('30000000-0000-0000-0000-0000000000b2')->'position') = 'null'::jsonb, 'a sender whose own stop is not next cannot follow the van');
+select t.assert((public.tracking_for_request('30000000-0000-0000-0000-0000000000b2')->>'driver_sharing')::boolean, 'a sender who cannot yet see the van is still told the driver is active');
+select t.assert(public.tracking_for_request('30000000-0000-0000-0000-0000000000b2')::text !~* 'latitude|longitude', 'being told the driver is active reveals no position');
+select t.as_user('ops-sender');
+select t.assert((public.tracking_for_request('30000000-0000-0000-0000-0000000000b1')->>'driver_sharing')::boolean, 'the sender whose stop is next is told the driver is active too');
+select t.as_user('ops-driver');
+select t.assert((public.tracking_for_request('30000000-0000-0000-0000-0000000000b2')->>'driver_sharing')::boolean, 'the driver sees their own sharing state');
 select t.as_user('ops-rival');
 select t.assert(t.raises($$select public.tracking_for_request('30000000-0000-0000-0000-0000000000b1')$$, 'unlocked_party_required'), 'rivals cannot read tracking');
 

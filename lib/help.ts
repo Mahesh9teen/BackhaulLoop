@@ -108,7 +108,7 @@ export const PAGE_HELP: readonly PageHelp[] = [
   {
     path: "/dashboard", title: "Overview", needsAccount: false,
     summary: "Charts and totals for loops, savings and kilometres, with a filterable loop table and live system status.",
-    steps: ["Follow the Getting started checklist; it ticks itself off from your real activity.", "Pick a metric for the charts.", "Filter the loops table.", "Open the simulator or your return trips to start."],
+    steps: ["Follow the Getting started checklist; it ticks itself off from your real activity.", "Check Live deliveries for where each driver is and the time to drop.", "Pick a metric for the charts.", "Filter the loops table.", "Open the simulator or your return trips to start."],
     tips: ["Without an account you see demo data; sign in to see your own."],
   },
   {
@@ -203,7 +203,8 @@ export const FAQ: readonly Faq[] = [
   { id: "payment", question: "Does BackhaulLoop take payment?", answer: "No. The ledger and statements record modelled savings and the platform fee; the prototype does not move money." },
   { id: "estimates", question: "How accurate are the savings and CO₂ numbers?", answer: "They are modelled estimates from illustrative assumptions, not measurements. Validate them with a pilot before relying on them." },
   { id: "gps", question: "Is GPS required?", answer: "No. Live trip sharing is optional and device-reported. It does not change matching or payment." },
-  { id: "eta", question: "How is the ETA worked out?", answer: "From the straight-line distance between the driver's last GPS position and the next stop, lengthened by 30% for roads, at an average of 30 km/h. It does not know about traffic, so treat it as a guide. It is shown only while the driver is sharing GPS." },
+  { id: "why-not-visible", question: "The driver is active, so why can't I see them yet?", answer: "To stop one business following a van to another business's address, a sender sees the driver live only while their own stop is next. Until then Live deliveries says the driver is active and on another stop first, and shows the planned drop-off time. Once your stop is next, the van, the ETA and the time to drop appear automatically." },
+  { id: "eta", question: "How is the ETA worked out?", answer: "From the straight-line distance between the driver's last GPS position and the next stop, lengthened by 30% for roads, at an average of 30 km/h. Before pickup, the time to drop also adds 5 minutes for loading and the drive from pickup to drop-off. It does not know about traffic, so treat it as a guide. It is shown only while the driver is sharing GPS." },
   { id: "time-taken", question: "Where can I see how long a delivery took?", answer: "Open the loop in My loops. The Timeline lists when it was confirmed, picked up and delivered, how long each stage took, and how that compares with the plan. The same times appear in the pickup and delivery notifications. Loops finished before this feature existed show some stages as not yet recorded." },
   { id: "arrival-alert", question: "Can the recipient be told when the driver is close?", answer: "Yes. On the tracking page they can choose Alert me when the driver is close. They get an on-screen message, a vibration on phones that support it, and a browser notification if the tab is in the background. It works only while the page stays open; it is not an SMS or email." },
   { id: "tour", question: "How do I replay the tour?", answer: "Open the account menu (top right) and choose Take the tour, press Ctrl K and type “tour”, or use the button at the top of this page." },

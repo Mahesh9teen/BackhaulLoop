@@ -57,6 +57,8 @@ The linked preview has a connected backend and private S3 photo storage. A synth
 * **ETA** is `straight-line distance × 1.3 ÷ 30 km/h` ([`lib/trackingEta.ts`](lib/trackingEta.ts)). It is a planning estimate and ignores traffic; the UI says so.
 * **Arrival alerts**: the recipient can opt in to a browser notification and vibration when the driver is getting close, arriving, and at the drop-off. It fires once per approach and only while the page is open. It is not SMS or email.
 * **Delivery timeline and time taken**: migration `20261222100001_delivery_milestone_timestamps.sql` adds `accepted_at` and `picked_up_at`, stamped by a trigger (clients cannot write them). My loops shows when each stage happened, how long it took, a running clock while waiting or in transit, and the result against the plan. Pickup and delivery notifications (in app, email and push) now include the elapsed times. Loops finished before the migration show stages as not yet recorded.
+* **Live deliveries card** (Overview): every active delivery with the driver's state ("heading to the pickup", "on the way to the drop-off", "active, on another stop first", "not sharing") and the time to drop, including pickup, loading allowance and the delivery leg, with an arrival clock time.
+* **Privacy rule kept**: a sender sees the trip-level van live only while their own stop is next, so no sender can follow the van to a rival's address. Migration `20261222100002_driver_activity_in_tracking.sql` adds one flag, `driver_sharing`, so every party can be told the driver is active without revealing any position.
 * **Notifications** are checked every 15 seconds while the tab is visible.
 
 ### Onboarding, help and accessibility

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { backend } from "@/lib/backend";
 import { createLocationSharing, parseTrackingReport, trackingFreshness, type DeliveryPosition, type TrackingReport } from "@/lib/liveTracking";
 import { appendTrail, estimateEta, formatDistance, formatEta, routeProgress, type GeoPoint } from "@/lib/trackingEta";
+import { estimateDropoff } from "@/lib/liveStatus";
 import { Button } from "@/components/ui/Button";
 import { EtaPanel } from "@/components/track/EtaPanel";
 import { LiveMap } from "@/components/track/LiveMap";
@@ -137,12 +138,17 @@ export function DeliveryTracking({ id, driver, pickedUp = false }: { id: string;
     <p className="small" role="status">{!report ? readError ? "Location status unavailable." : "Loading location status..."
       : !report.active ? "Delivery is no longer mutually accepted; tracking stopped."
         : position ? `${freshness === "stale" ? "Stale location: no fresh GPS for at least 60 seconds." : "Recent GPS location."} Device fix ${new Date(position.observed_at).toLocaleTimeString()}; server received ${new Date(position.recorded_at).toLocaleTimeString()}.`
-          : "No shared location. Stopped or expired positions are not displayed."}</p>
+          : report.driverSharing && !driver ? "The driver is active and sharing location, but is on another stop first. You will see them live as soon as your delivery is next."
+            : "No shared location. Stopped or expired positions are not displayed."}</p>
     {position && <>
       <p className="small">Latitude {position.latitude.toFixed(6)}, longitude {position.longitude.toFixed(6)}. Reported accuracy: {Math.round(position.accuracy_m)} m{position.accuracy_m > 100 ? " (low accuracy)" : ""}.</p>
       <EtaPanel driver={point(position.latitude, position.longitude)} destination={pickedUp ? point(position.dropoff_latitude, position.dropoff_longitude) : point(position.pickup_latitude, position.pickup_longitude)}
         towards={pickedUp ? "the drop-off" : "the pickup"} stale={freshness === "stale"}
-        progress={pickedUp ? routeProgress(point(position.latitude, position.longitude), point(position.pickup_latitude, position.pickup_longitude), point(position.dropoff_latitude, position.dropoff_longitude)) : null} />
+        progress={pickedUp ? routeProgress(point(position.latitude, position.longitude), point(position.pickup_latitude, position.pickup_longitude), point(position.dropoff_latitude, position.dropoff_longitude)) : null}
+        dropoff={(() => {
+          const total = estimateDropoff({ driver: point(position.latitude, position.longitude), pickup: point(position.pickup_latitude, position.pickup_longitude), dropoff: point(position.dropoff_latitude, position.dropoff_longitude), pickedUp, nowMs: now });
+          return { minutes: total.toDropoffMinutes, arriveAtMs: total.arriveAtMs, includesPickup: !pickedUp };
+        })()} />
       <DeliveryLocationMap position={position} trail={trail} towardsPickup={!pickedUp} />
     </>}
     <p className="small muted">Updates are sent at most once per 10 seconds. Positions expire from reads after 5 minutes without updates. Stop, delivery or cancellation deletes them on the server. A short trail of positions already received is kept in this tab only and is never stored. Abrupt-close revocation is best effort; a viewer may retain a previously received position.</p>

@@ -130,6 +130,8 @@ const seenBy1 = await rpc(sender, "tracking_for_request", { p_request_id: id1 })
 check(seenBy1.data?.position?.source === "trip", "the sender whose stop is next sees the van", short(seenBy1.error ?? seenBy1.data));
 const seenBy2 = await rpc(sender2, "tracking_for_request", { p_request_id: id2 });
 check(seenBy2.data?.position === null, "the other sender cannot follow the van", short(seenBy2.error ?? seenBy2.data));
+check(seenBy1.data?.driver_sharing === true && seenBy2.data?.driver_sharing === true, "both senders are told the driver is active", short([seenBy1.data?.driver_sharing, seenBy2.data?.driver_sharing]));
+check(!/latitude|longitude/.test(JSON.stringify(seenBy2.data)), "being told the driver is active reveals no position to the other sender");
 
 section("Shareable tracking link");
 const share = await rpc(sender, "create_tracking_share", { p_request_id: id1 });

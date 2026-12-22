@@ -15,6 +15,8 @@ interface EtaPanelProps {
   stale?: boolean;
   /** Offer a browser alert when the driver gets close (recipient page only). */
   offerAlerts?: boolean;
+  /** Total time to the drop-off when the next stop is the pickup, or just the arrival clock time once the goods are aboard. */
+  dropoff?: { minutes: number; arriveAtMs: number; includesPickup: boolean };
 }
 
 function alertUser(message: string) {
@@ -25,7 +27,7 @@ function alertUser(message: string) {
 }
 
 /** Live ETA, distance, route progress and an arrival message. It is an estimate from straight-line distance, not live traffic. */
-export function EtaPanel({ driver, destination, towards, progress = null, plannedAt = null, stale = false, offerAlerts = false }: EtaPanelProps) {
+export function EtaPanel({ driver, destination, towards, progress = null, plannedAt = null, stale = false, offerAlerts = false, dropoff }: EtaPanelProps) {
   const eta = estimateEta(driver, destination);
   const level = arrivalLevel(eta);
   const [alerts, setAlerts] = useState(false);
@@ -53,6 +55,10 @@ export function EtaPanel({ driver, destination, towards, progress = null, planne
       {!arrived && <span className="muted"> · {formatDistance(eta.roadKm)} from {towards}</span>}
     </p>
     {ARRIVAL_COPY[level] && <p className="small" role="status" style={{ margin: 0 }}>{ARRIVAL_COPY[level]}</p>}
+    {dropoff && <p style={{ margin: 0 }} data-testid="dropoff-eta">
+      {dropoff.includesPickup ? <>Drop-off in <strong>{formatEta(dropoff.minutes)}</strong></> : <>Arrives at the drop-off</>}
+      <span className="muted"> · around {new Date(dropoff.arriveAtMs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+    </p>}
     {progress !== null && <div className="progress" role="progressbar" aria-label="Route progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}><span style={{ width: `${Math.round(progress * 100)}%` }} /></div>}
     {plannedAt && <p className="small muted" style={{ margin: 0 }}>Planned arrival {new Date(plannedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>}
     <p className="small muted" style={{ margin: 0 }}>{stale ? "Last known position. " : ""}Estimated from straight-line distance and an average of 30 km/h, not live traffic.</p>

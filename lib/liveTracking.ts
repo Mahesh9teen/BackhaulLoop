@@ -15,7 +15,12 @@ export interface DeliveryPosition extends LocationFix {
   dropoff_latitude: number;
   dropoff_longitude: number;
 }
-export interface TrackingReport { active: boolean; position: DeliveryPosition | null }
+export interface TrackingReport {
+  active: boolean;
+  position: DeliveryPosition | null;
+  /** True while the driver has an unexpired sharing session, even if this viewer may not yet see the position. */
+  driverSharing?: boolean;
+}
 
 function coordinates(latitude: unknown, longitude: unknown) {
   if (typeof latitude !== "number" || typeof longitude !== "number" || !Number.isFinite(latitude) || !Number.isFinite(longitude)
@@ -38,11 +43,12 @@ export function parseTrackingReport(value: unknown): TrackingReport {
   if (!record(value) || typeof value.active !== "boolean" || (value.position !== null && !record(value.position))) {
     throw new Error("No valid location status returned.");
   }
-  if (value.position === null) return { active: value.active, position: null };
+  const sharing = value.driver_sharing === true ? { driverSharing: true } : {};
+  if (value.position === null) return { active: value.active, position: null, ...sharing };
   if (!value.active) throw new Error("Inactive delivery cannot expose a location.");
   const p = value.position, driver = coordinates(p.latitude, p.longitude),
     pickup = coordinates(p.pickup_latitude, p.pickup_longitude), dropoff = coordinates(p.dropoff_latitude, p.dropoff_longitude);
-  return { active: value.active, position: { ...driver, accuracy_m: accuracyMetres(p.accuracy_m),
+  return { active: value.active, ...sharing, position: { ...driver, accuracy_m: accuracyMetres(p.accuracy_m),
     observed_at: timestamp(p.observed_at), recorded_at: timestamp(p.recorded_at), expires_at: timestamp(p.expires_at),
     pickup_latitude: pickup.latitude, pickup_longitude: pickup.longitude, dropoff_latitude: dropoff.latitude, dropoff_longitude: dropoff.longitude } };
 }

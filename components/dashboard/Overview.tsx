@@ -44,6 +44,7 @@ import type { Loop } from "@/lib/types";
 import { zoneFor } from "@/lib/zones";
 import { GettingStarted } from "./GettingStarted";
 import { ImpactCard } from "./ImpactCard";
+import { LiveDeliveries } from "./LiveDeliveries";
 
 type Health = { state: "loading" } | { state: "up" | "down" | "unconfigured"; detail: string; checkedAt?: string };
 
@@ -165,6 +166,7 @@ export function Overview() {
         actions={<ButtonLink href="/dashboard/simulator?run=1" variant="primary" icon={<Radar size={16} />}>Run the simulator</ButtonLink>}
       />
 
+      <LiveDeliveries />
       <GettingStarted />
 
       <motion.section className="overview-balance card" data-spotlight initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}>
