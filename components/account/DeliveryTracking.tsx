@@ -2,37 +2,31 @@
 
 import { useEffect, useRef, useState } from "react";
 import { backend } from "@/lib/backend";
-import { createLocationSharing, parseTrackingReport, trackingFreshness, trackingMapPoints, type DeliveryPosition, type TrackingReport } from "@/lib/liveTracking";
+import { createLocationSharing, parseTrackingReport, trackingFreshness, type DeliveryPosition, type TrackingReport } from "@/lib/liveTracking";
+import { appendTrail, estimateEta, formatDistance, formatEta, routeProgress, type GeoPoint } from "@/lib/trackingEta";
 import { Button } from "@/components/ui/Button";
+import { EtaPanel } from "@/components/track/EtaPanel";
+import { LiveMap } from "@/components/track/LiveMap";
 import { errMessage } from "./errors";
 
-export function DeliveryLocationMap({ position }: { position: DeliveryPosition }) {
-  const points = trackingMapPoints([
-    [position.longitude, position.latitude],
-    [position.pickup_longitude, position.pickup_latitude],
-    [position.dropoff_longitude, position.dropoff_latitude],
-  ]);
-  const labels = ["Driver", "Pickup", "Drop-off"], colors = ["#7569ed", "#bd6600", "#16835e"];
-  return <figure style={{ margin: 0 }}>
-    <svg viewBox="0 0 400 240" role="img" aria-label="Driver GPS position relative to pickup and drop-off" style={{ display: "block", width: "100%", border: "1px solid var(--border)", borderRadius: 12, background: "var(--surface)" }}>
-      {[80, 160, 240, 320].map((x) => <path key={`x${x}`} d={`M${x} 0V240`} stroke="var(--border)" />)}
-      {[60, 120, 180].map((y) => <path key={`y${y}`} d={`M0 ${y}H400`} stroke="var(--border)" />)}
-      <path d={`M${points[1].join(" ")}L${points[2].join(" ")}`} stroke="var(--muted)" strokeDasharray="5 5" fill="none" />
-      <text x="12" y="20" fill="var(--muted)" fontSize="12">North</text>
-      {points.map(([x, y], i) => <g key={labels[i]}>
-        <circle cx={x} cy={y} r={i === 0 ? 8 : 5} fill={colors[i]} stroke="var(--surface)" strokeWidth={2}><title>{labels[i]}</title></circle>
-        <text x={x} y={y - 12} textAnchor="middle" fill="var(--text)" fontSize="12">{labels[i]}</text>
-      </g>)}
-    </svg>
-    <figcaption className="small muted">Approximate coordinate overview. Straight lines are not roads or navigation; no external map service receives these positions.</figcaption>
-  </figure>;
+const point = (latitude: number, longitude: number): GeoPoint => ({ latitude, longitude });
+
+export function DeliveryLocationMap({ position, trail = [], towardsPickup = false }: { position: DeliveryPosition; trail?: readonly GeoPoint[]; towardsPickup?: boolean }) {
+  const driver = point(position.latitude, position.longitude);
+  const pickup = point(position.pickup_latitude, position.pickup_longitude);
+  const dropoff = point(position.dropoff_latitude, position.dropoff_longitude);
+  const eta = estimateEta(driver, towardsPickup ? pickup : dropoff);
+  return <LiveMap ariaLabel="Driver GPS position relative to pickup and drop-off" driver={driver} pickup={pickup} dropoff={dropoff} trail={trail}
+    driverLabel="Driver" destinationLabel="Drop-off" chip={`${formatEta(eta.minutes)} · ${formatDistance(eta.roadKm)} to ${towardsPickup ? "pickup" : "drop-off"}`}
+    caption="Approximate coordinate overview. Straight lines are not roads or navigation; no external map service receives these positions." />;
 }
 
-export function DeliveryTracking({ id, driver }: { id: string; driver: boolean }) {
+export function DeliveryTracking({ id, driver, pickedUp = false }: { id: string; driver: boolean; pickedUp?: boolean }) {
   const [consent, setConsent] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<TrackingReport | null>(null);
+  const [trail, setTrail] = useState<GeoPoint[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [readError, setReadError] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now);
@@ -78,6 +72,7 @@ export function DeliveryTracking({ id, driver }: { id: string; driver: boolean }
         const data = parseTrackingReport(result.data);
         if (!mounted) return;
         setReport(data); setReadError(null); setNow(Date.now());
+        setTrail((current) => (data.position ? appendTrail(current, point(data.position.latitude, data.position.longitude)) : []));
         if (!data.active) await stopDevice();
       } catch (err) {
         if (mounted) { setReport(null); setReadError(`Location refresh failed: ${errMessage(err)}`); }
@@ -121,7 +116,7 @@ export function DeliveryTracking({ id, driver }: { id: string; driver: boolean }
           if (result.error) throw result.error;
           if (result.data !== true) throw new Error("Location sharing stop was not confirmed.");
         }
-        setReport((current) => current && { ...current, position: null });
+        setReport((current) => current && { ...current, position: null }); setTrail([]);
       }
     } catch (err) { setError(errMessage(err)); }
     finally { setBusy(false); }
@@ -130,7 +125,7 @@ export function DeliveryTracking({ id, driver }: { id: string; driver: boolean }
   const position = freshness !== "expired" ? report?.position : null;
   return <section className="stack callout" aria-label="Live delivery tracking">
     <strong>Live delivery tracking</strong>
-    <p className="small muted">Optional, for this delivery only. Only you and the other accepted party can view the last position. No location history, traffic ETA or verified proof of location.</p>
+    <p className="small muted">Optional, for this delivery only. Only you and the other accepted party can view the last position. No stored location history, traffic ETA or verified proof of location.</p>
     {driver ? <>
       <label className="small"><input type="checkbox" checked={consent} disabled={sharing || busy} onChange={(e) => setConsent(e.target.checked)} /> I consent to share this device&apos;s GPS with this delivery&apos;s sender while this page is visible.</label>
       <div className="btn-row">
@@ -145,9 +140,12 @@ export function DeliveryTracking({ id, driver }: { id: string; driver: boolean }
           : "No shared location. Stopped or expired positions are not displayed."}</p>
     {position && <>
       <p className="small">Latitude {position.latitude.toFixed(6)}, longitude {position.longitude.toFixed(6)}. Reported accuracy: {Math.round(position.accuracy_m)} m{position.accuracy_m > 100 ? " (low accuracy)" : ""}.</p>
-      <DeliveryLocationMap position={position} />
+      <EtaPanel driver={point(position.latitude, position.longitude)} destination={pickedUp ? point(position.dropoff_latitude, position.dropoff_longitude) : point(position.pickup_latitude, position.pickup_longitude)}
+        towards={pickedUp ? "the drop-off" : "the pickup"} stale={freshness === "stale"}
+        progress={pickedUp ? routeProgress(point(position.latitude, position.longitude), point(position.pickup_latitude, position.pickup_longitude), point(position.dropoff_latitude, position.dropoff_longitude)) : null} />
+      <DeliveryLocationMap position={position} trail={trail} towardsPickup={!pickedUp} />
     </>}
-    <p className="small muted">Updates are sent at most once per 10 seconds. Positions expire from reads after 5 minutes without updates. Stop, delivery or cancellation deletes them on the server. Abrupt-close revocation is best effort; a viewer may retain a previously received position.</p>
+    <p className="small muted">Updates are sent at most once per 10 seconds. Positions expire from reads after 5 minutes without updates. Stop, delivery or cancellation deletes them on the server. A short trail of positions already received is kept in this tab only and is never stored. Abrupt-close revocation is best effort; a viewer may retain a previously received position.</p>
     {(error || readError) && <div className="alert" role="alert">{error}{error && readError ? " " : ""}{readError}</div>}
   </section>;
 }

@@ -72,3 +72,16 @@ export function codeFromHash(hash: string): string | null {
 }
 
 export const formatCode = (code: string) => code.match(/.{1,4}/g)?.join(" ") ?? code;
+
+export const TRACKING_STEPS = ["Loop confirmed", "Picked up", "On the way", "Handover", "Delivered"] as const;
+
+/** How many of TRACKING_STEPS are complete for a status; null when the delivery is not in a progressing state. */
+export function completedSteps(status: SharedStatus): number | null {
+  switch (status) {
+    case "awaiting_pickup": return 1;
+    case "in_transit": return 2;
+    case "awaiting_recipient_code": return 3;
+    case "delivered": return TRACKING_STEPS.length;
+    default: return null;
+  }
+}

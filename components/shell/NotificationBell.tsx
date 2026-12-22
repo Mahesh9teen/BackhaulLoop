@@ -10,7 +10,7 @@ import { backend } from "@/lib/backend";
 import { describeNotification, parseNotifications, unreadCount, type AppNotification } from "@/lib/notifications";
 import { useAccount } from "./AccountProvider";
 
-const POLL_MS = 30000;
+const POLL_MS = 15000;
 
 /** In-app inbox backed by the transactional notification outbox; polls while the tab is visible. */
 export function NotificationBell() {

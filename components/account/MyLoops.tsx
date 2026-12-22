@@ -11,6 +11,7 @@ import { errMessage } from "./errors";
 import { CancelLoopButton } from "./CancelLoopButton";
 import { HandoffChecks } from "./HandoffChecks";
 import { DeliveryTracking } from "./DeliveryTracking";
+import { DeliveryTimeline } from "./DeliveryTimeline";
 import { HandoffPhotoViewer, HandoffUploader } from "./HandoffEvidence";
 import { ShareTracking } from "./ShareTracking";
 import { FeeEstimate, FeeLine, type FeeRecord } from "./FeeLine";
@@ -197,10 +198,11 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
       {r.handoff_pickup_key && <HandoffPhotoViewer requestId={r.id} stage="pickup" />}
       {r.handoff_dropoff_key && <HandoffPhotoViewer requestId={r.id} stage="delivery" />}
     </div>;
-    if (r.handshake_status === "delivered") return photos;
+    if (r.handshake_status === "delivered") return <div className="stack"><DeliveryTimeline id={r.id} />{photos}</div>;
     const stage = r.handoff_pickup_key ? "delivery" : "pickup";
     return <div className="stack">
-      <DeliveryTracking id={r.id} driver={driver} />
+      <DeliveryTimeline id={r.id} />
+      <DeliveryTracking id={r.id} driver={driver} pickedUp={!!r.handoff_pickup_key} />
       {driver ? <p className="small muted">Driving several deliveries? Share GPS once for the whole trip and work through the stops in route order on the <Link href="/dashboard/run-sheet">Run sheet</Link>.</p>
         : <ShareTracking requestId={r.id} codeRequired={r.require_recipient_code} delivered={false} />}
       <HandoffChecks id={r.id} driver={driver} loadingRequired={r.require_loading_check} loadingChecked={r.loading_checked}

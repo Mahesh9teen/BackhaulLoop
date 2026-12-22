@@ -251,6 +251,20 @@ const senderNotes = await sender.client.from("notifications").select("kind,paylo
 const kinds = new Set((senderNotes.data ?? []).map((n) => n.kind));
 check(["loop_proposed", "loop_accepted", "loop_confirmed", "pickup_recorded", "delivered"].every((k) => kinds.has(k)) || ["loop_proposed", "loop_confirmed", "delivered"].every((k) => kinds.has(k)), "the sender received the proposal, confirmation and delivery notifications", short([...kinds]));
 check(!/latitude|secret|pickup_key/.test(JSON.stringify(senderNotes.data)), "notification payloads carry no addresses or notes");
+
+section("Delivery milestones and time taken");
+const stamps = await sender.client.from("delivery_requests").select("accepted_at,picked_up_at,delivered_at").eq("id", id1).single();
+const [stampedAccept, stampedPickup, stampedDelivery] = [stamps.data?.accepted_at, stamps.data?.picked_up_at, stamps.data?.delivered_at].map((t) => Date.parse(t ?? ""));
+check(!stamps.error && stampedAccept <= stampedPickup && stampedPickup <= stampedDelivery, "the loop was stamped when confirmed, picked up and delivered, in order", short(stamps.error ?? stamps.data));
+const forgedStamp = await sender.client.from("delivery_requests").update({ picked_up_at: new Date().toISOString() }).eq("id", id1);
+const afterForge = await sender.client.from("delivery_requests").select("picked_up_at").eq("id", id1).single();
+check(forgedStamp.error != null || afterForge.data?.picked_up_at === stamps.data?.picked_up_at, "a business cannot rewrite a milestone time");
+const rivalStamps = await rival.client.from("delivery_requests").select("accepted_at").eq("id", id1);
+check((rivalStamps.data ?? []).length === 0, "a rival cannot read the milestone times");
+const deliveredNote = (senderNotes.data ?? []).find((n) => n.kind === "delivered");
+check(Number.isInteger(deliveredNote?.payload?.transit_seconds) && Number.isInteger(deliveredNote?.payload?.total_seconds) && deliveredNote.payload.total_seconds >= deliveredNote.payload.transit_seconds, "the delivered notification carries transit and total time", short(deliveredNote?.payload));
+const pickupNote = (senderNotes.data ?? []).find((n) => n.kind === "pickup_recorded");
+check(pickupNote === undefined || Number.isInteger(pickupNote.payload?.waited_seconds), "the pickup notification says how long the loop waited", short(pickupNote?.payload));
 const driverNotes = await driver.client.from("notifications").select("kind,payload");
 const dKinds = new Set((driverNotes.data ?? []).map((n) => n.kind));
 check(dKinds.has("loop_proposed") && dKinds.has("cancelled"), "the driver was told about the proposals and the cancellation", short([...dKinds]));

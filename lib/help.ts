@@ -66,8 +66,8 @@ export const PAGE_HELP: readonly PageHelp[] = [
   {
     path: "/dashboard/loops", title: "My loops", needsAccount: true,
     summary: "Every proposal and accepted loop you are part of, from first match to completed delivery.",
-    steps: ["Open a proposal and press Accept Loop.", "When both sides have accepted, the exact addresses unlock.", "Complete pickup and delivery with photos, then the savings are credited."],
-    tips: ["You can cancel a loop before pickup to release the reserved capacity.", "Share a tracking link with the recipient if you want them to follow progress."],
+    steps: ["Open a proposal and press Accept Loop.", "When both sides have accepted, the exact addresses unlock.", "Follow the live tracker: a moving van, an ETA and a progress bar once the driver shares GPS.", "Complete pickup and delivery with photos; the Timeline records when each stage happened and how long it took."],
+    tips: ["You can cancel a loop before pickup to release the reserved capacity.", "Share a tracking link with the recipient if you want them to follow progress; they get a live ETA and can ask for an alert when the driver is close.", "The ETA is an estimate from straight-line distance, not live traffic."],
   },
   {
     path: "/dashboard/run-sheet", title: "Run sheet", needsAccount: true,
@@ -203,6 +203,9 @@ export const FAQ: readonly Faq[] = [
   { id: "payment", question: "Does BackhaulLoop take payment?", answer: "No. The ledger and statements record modelled savings and the platform fee; the prototype does not move money." },
   { id: "estimates", question: "How accurate are the savings and CO₂ numbers?", answer: "They are modelled estimates from illustrative assumptions, not measurements. Validate them with a pilot before relying on them." },
   { id: "gps", question: "Is GPS required?", answer: "No. Live trip sharing is optional and device-reported. It does not change matching or payment." },
+  { id: "eta", question: "How is the ETA worked out?", answer: "From the straight-line distance between the driver's last GPS position and the next stop, lengthened by 30% for roads, at an average of 30 km/h. It does not know about traffic, so treat it as a guide. It is shown only while the driver is sharing GPS." },
+  { id: "time-taken", question: "Where can I see how long a delivery took?", answer: "Open the loop in My loops. The Timeline lists when it was confirmed, picked up and delivered, how long each stage took, and how that compares with the plan. The same times appear in the pickup and delivery notifications. Loops finished before this feature existed show some stages as not yet recorded." },
+  { id: "arrival-alert", question: "Can the recipient be told when the driver is close?", answer: "Yes. On the tracking page they can choose Alert me when the driver is close. They get an on-screen message, a vibration on phones that support it, and a browser notification if the tab is in the background. It works only while the page stays open; it is not an SMS or email." },
   { id: "tour", question: "How do I replay the tour?", answer: "Open the account menu (top right) and choose Take the tour, press Ctrl K and type “tour”, or use the button at the top of this page." },
   { id: "install", question: "Can I install BackhaulLoop as an app?", answer: "Yes. In a browser that supports it, open the account menu and choose Install app, or use your browser's install option. Installed or not, if you lose your connection you will see an offline page with essential tips; trips and loops still need a connection." },
   { id: "feedback", question: "How do I report a problem or suggest something?", answer: "Choose Send feedback in the account menu or the command palette. It opens a prefilled GitHub issue that you review before sending; BackhaulLoop stores nothing and adds no personal details." },

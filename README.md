@@ -51,6 +51,14 @@ The linked preview has a connected backend and private S3 photo storage. A synth
 | `/track/[token]` | **Recipient tracking**: status, destination-area map and delivery code from a sender-issued, revocable link | link only |
 | `/account` | Split-screen sign-in / sign-up | none |
 
+### Live tracking, ETA and delivery timeline
+
+* **Uber-style tracker**: once a driver shares GPS, the sender and driver see a van that glides between fixes and turns towards its heading, a short in-tab trail, a live ETA and distance to the next stop (pickup, then drop-off) and a route progress bar. The recipient's tracking page adds a five-step progress rail and a live ETA, with no pickup address or business details.
+* **ETA** is `straight-line distance × 1.3 ÷ 30 km/h` ([`lib/trackingEta.ts`](lib/trackingEta.ts)). It is a planning estimate and ignores traffic; the UI says so.
+* **Arrival alerts**: the recipient can opt in to a browser notification and vibration when the driver is getting close, arriving, and at the drop-off. It fires once per approach and only while the page is open. It is not SMS or email.
+* **Delivery timeline and time taken**: migration `20261222100001_delivery_milestone_timestamps.sql` adds `accepted_at` and `picked_up_at`, stamped by a trigger (clients cannot write them). My loops shows when each stage happened, how long it took, a running clock while waiting or in transit, and the result against the plan. Pickup and delivery notifications (in app, email and push) now include the elapsed times. Loops finished before the migration show stages as not yet recorded.
+* **Notifications** are checked every 15 seconds while the tab is visible.
+
 ### Onboarding, help and accessibility
 
 * **Getting started checklist** (Overview, dismissible): six steps derived from your real data (simulator run, account, Fleet DNA profile, posted trip, posted delivery, closed loop), never from clicks. Guests see account steps locked.

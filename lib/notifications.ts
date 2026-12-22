@@ -1,3 +1,5 @@
+import { formatDuration } from "./milestones";
+
 export type NotificationKind = "loop_proposed" | "loop_accepted" | "loop_confirmed" | "pickup_recorded" | "delivered" | "cancelled" | "test";
 
 export interface AppNotification {
@@ -30,6 +32,8 @@ export function parseNotifications(value: unknown): AppNotification[] {
 export function describeNotification(n: AppNotification): { title: string; body: string } {
   const route = n.zoneFrom && n.zoneTo ? `${n.zoneFrom} → ${n.zoneTo}` : "your delivery";
   const driver = n.payload.role === "driver";
+  const took = (value: unknown, template: (duration: string) => string) =>
+    typeof value === "number" && Number.isFinite(value) && value >= 0 ? template(formatDuration(value)) : "";
   switch (n.kind) {
     case "loop_proposed":
       return driver
@@ -40,9 +44,9 @@ export function describeNotification(n: AppNotification): { title: string; body:
     case "loop_confirmed":
       return { title: "Both sides accepted", body: `${route} is confirmed and addresses are now unlocked.` };
     case "pickup_recorded":
-      return { title: "Pickup recorded", body: `${route} has been collected.` };
+      return { title: "Pickup recorded", body: `${route} has been collected.${took(n.payload.waited_seconds, (t) => ` Collected ${t} after the loop was confirmed.`)}` };
     case "delivered":
-      return { title: "Delivered", body: `${route} is complete and the savings ledger was credited.` };
+      return { title: "Delivered", body: `${route} is complete and the savings ledger was credited.${took(n.payload.transit_seconds, (t) => ` Transit took ${t}.`)}${took(n.payload.total_seconds, (t) => ` ${t} from confirmation to delivery.`)}` };
     case "cancelled":
       return { title: "A loop was cancelled", body: `${route}${typeof n.payload.reason === "string" && n.payload.reason ? `: ${n.payload.reason}` : "."}` };
     case "test":

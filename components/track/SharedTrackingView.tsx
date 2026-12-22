@@ -1,37 +1,29 @@
 "use client";
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { trackingFreshness, trackingMapPoints } from "@/lib/liveTracking";
+import { trackingFreshness } from "@/lib/liveTracking";
 import { codeFromHash, formatCode, parseSharedTracking, STATUS_COPY, type SharedTracking } from "@/lib/sharedTracking";
+import { appendTrail, type GeoPoint } from "@/lib/trackingEta";
+import { EtaPanel } from "./EtaPanel";
+import { LiveMap } from "./LiveMap";
+import { StatusSteps } from "./StatusSteps";
 
 const subscribeToHash = (cb: () => void) => {
   window.addEventListener("hashchange", cb);
   return () => window.removeEventListener("hashchange", cb);
 };
 
-function TrackMap({ position }: { position: NonNullable<SharedTracking["position"]> }) {
-  const destination: [number, number] = [position.dropoffLongitude, position.dropoffLatitude];
-  const points = trackingMapPoints([[position.longitude, position.latitude], destination, destination]);
-  const markers = [{ label: "Van", at: points[0], color: "#7569ed", r: 8 }, { label: "You", at: points[1], color: "#16835e", r: 6 }];
-  return <figure style={{ margin: 0 }}>
-    <svg viewBox="0 0 400 240" role="img" aria-label="Van position relative to your drop-off" style={{ display: "block", width: "100%", border: "1px solid var(--border)", borderRadius: 12, background: "var(--surface)" }}>
-      {[80, 160, 240, 320].map((x) => <path key={`x${x}`} d={`M${x} 0V240`} stroke="var(--border)" />)}
-      {[60, 120, 180].map((y) => <path key={`y${y}`} d={`M0 ${y}H400`} stroke="var(--border)" />)}
-      <path d={`M${points[0].join(" ")}L${points[1].join(" ")}`} stroke="var(--muted)" strokeDasharray="5 5" fill="none" />
-      {markers.map(({ label, at: [x, y], color, r }) => (
-        <g key={label}>
-          <circle cx={x} cy={y} r={r} fill={color} stroke="var(--surface)" strokeWidth={2} />
-          <text x={x} y={y - 12} textAnchor="middle" fill="var(--text)" fontSize="12">{label}</text>
-        </g>
-      ))}
-    </svg>
-    <figcaption className="small muted">Approximate overview, not a street map. No external map service receives these positions.</figcaption>
-  </figure>;
+const vanPoint = (p: NonNullable<SharedTracking["position"]>): GeoPoint => ({ latitude: p.latitude, longitude: p.longitude });
+
+function TrackMap({ position, trail }: { position: NonNullable<SharedTracking["position"]>; trail: readonly GeoPoint[] }) {
+  return <LiveMap ariaLabel="Van position relative to your drop-off" driver={vanPoint(position)} dropoff={{ latitude: position.dropoffLatitude, longitude: position.dropoffLongitude }}
+    trail={trail} driverLabel="Van" destinationLabel="You" caption="Approximate overview, not a street map. No external map service receives these positions." />;
 }
 
 /** The recipient's view: no account, refreshes while visible, keeps the delivery code client-side only. */
 export function SharedTrackingView({ token }: { token: string }) {
   const [tracking, setTracking] = useState<SharedTracking | null>(null);
+  const [trail, setTrail] = useState<GeoPoint[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now);
   const hash = useSyncExternalStore(subscribeToHash, () => window.location.hash, () => "");
@@ -42,7 +34,9 @@ export function SharedTrackingView({ token }: { token: string }) {
       const response = await fetch(`/api/track/${token}`, { cache: "no-store" });
       if (response.status === 404) { setTracking(parseSharedTracking({ status: "not_found" })); setProblem(null); return; }
       if (!response.ok) throw new Error("Tracking is temporarily unavailable.");
-      setTracking(parseSharedTracking(await response.json()));
+      const next = parseSharedTracking(await response.json());
+      setTracking(next);
+      setTrail((current) => (next.position ? appendTrail(current, vanPoint(next.position)) : []));
       setProblem(null);
     } catch (err) { setProblem(err instanceof Error ? err.message : "Tracking is temporarily unavailable."); }
   }, [token]);
@@ -73,11 +67,14 @@ export function SharedTrackingView({ token }: { token: string }) {
     {tracking && copy && <section className="card stack" aria-live="polite">
       <h2 style={{ margin: 0 }}>{copy.title}</h2>
       <p className="muted" style={{ margin: 0 }}>{copy.detail}</p>
+      <StatusSteps status={tracking.status} />
       {!terminal && tracking.zoneFrom && tracking.zoneTo && <p className="small">{tracking.zoneFrom} → {tracking.zoneTo}</p>}
       {!terminal && tracking.estimatedDeliveryAt && <p className="small muted">Estimated delivery {new Date(tracking.estimatedDeliveryAt).toLocaleString()}. A planning estimate, not live traffic.</p>}
       {tracking.position && fresh !== "expired" && <>
         <p className="small" role="status">{fresh === "stale" ? "The last van position is more than a minute old." : "Live van position."}</p>
-        <TrackMap position={tracking.position} />
+        <EtaPanel driver={vanPoint(tracking.position)} destination={{ latitude: tracking.position.dropoffLatitude, longitude: tracking.position.dropoffLongitude }}
+          towards="you" stale={fresh === "stale"} offerAlerts={fresh === "live"} />
+        <TrackMap position={tracking.position} trail={trail} />
       </>}
       {!terminal && !tracking.position && tracking.status !== "awaiting_recipient_code" && <p className="small muted">The driver is not sharing a position right now, or your delivery is not the next stop yet.</p>}
     </section>}

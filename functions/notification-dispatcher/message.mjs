@@ -3,6 +3,21 @@
 
 const route = (payload) => (payload.zone_from && payload.zone_to ? `${payload.zone_from} → ${payload.zone_to}` : "your delivery");
 
+// Identical to formatDuration() in lib/milestones.ts (a unit test keeps them in step).
+function formatDuration(totalSeconds) {
+  if (!Number.isFinite(totalSeconds) || totalSeconds < 0) return "unknown";
+  if (totalSeconds < 60) return "under a minute";
+  const minutes = Math.round(totalSeconds / 60);
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours < 24) return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+  const days = Math.floor(hours / 24);
+  const h = hours % 24;
+  return h === 0 ? `${days} d` : `${days} d ${h} h`;
+}
+const took = (value, template) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? template(formatDuration(value)) : "");
+
 export function describeNotification({ kind, payload = {} }) {
   const where = route(payload);
   const instant = payload.instant === true ? " Matched instantly." : "";
@@ -16,9 +31,9 @@ export function describeNotification({ kind, payload = {} }) {
     case "loop_confirmed":
       return { title: "Both sides accepted", body: `${where} is confirmed and addresses are now unlocked.` };
     case "pickup_recorded":
-      return { title: "Pickup recorded", body: `${where} has been collected.` };
+      return { title: "Pickup recorded", body: `${where} has been collected.${took(payload.waited_seconds, (t) => ` Collected ${t} after the loop was confirmed.`)}` };
     case "delivered":
-      return { title: "Delivered", body: `${where} is complete and the savings ledger was credited.` };
+      return { title: "Delivered", body: `${where} is complete and the savings ledger was credited.${took(payload.transit_seconds, (t) => ` Transit took ${t}.`)}${took(payload.total_seconds, (t) => ` ${t} from confirmation to delivery.`)}` };
     case "cancelled":
       return { title: "A loop was cancelled", body: `${where}${typeof payload.reason === "string" && payload.reason ? `: ${payload.reason}` : "."}` };
     case "test":
