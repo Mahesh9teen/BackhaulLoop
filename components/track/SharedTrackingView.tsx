@@ -67,7 +67,7 @@ export function SharedTrackingView({ token }: { token: string }) {
   }, [terminal]);
   const copy = tracking ? STATUS_COPY[tracking.status] : null;
   const fresh = tracking?.position ? trackingFreshness({ observed_at: tracking.position.observedAt, expires_at: tracking.position.expiresAt }, now) : null;
-  return <main className="stack" style={{ maxWidth: 560, margin: "0 auto", padding: "1.5rem 1rem" }}>
+  return <main className="stack" id="main" tabIndex={-1} style={{ maxWidth: 560, margin: "0 auto", padding: "1.5rem 1rem" }}>
     <h1 style={{ margin: 0 }}>Track your delivery</h1>
     {!tracking && !problem && <p role="status" className="muted">Loading…</p>}
     {tracking && copy && <section className="card stack" aria-live="polite">

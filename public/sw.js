@@ -1,10 +1,31 @@
-// BackhaulLoop service worker: shows Web Push notifications and routes clicks. It caches nothing and intercepts no requests.
+// BackhaulLoop service worker. It (1) shows Web Push notifications and routes clicks, and (2) serves a small offline page
+// when a page navigation fails because the device is offline. It caches only that page and the app icons; API calls,
+// data and signed-in pages are never cached or intercepted.
 // Payloads carry only a title and short text (zone labels, never addresses); where a click goes is fixed here, not taken from the payload.
 
 const TARGET = "/dashboard/loops";
+const CACHE = "bhl-offline-v1";
+const OFFLINE_URL = "/offline.html";
+const PRECACHE = [OFFLINE_URL, "/icons/icon-192.png", "/icons/icon-512.png"];
 
-self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+self.addEventListener("install", (event) => {
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)).catch(() => undefined).then(() => self.skipWaiting()));
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter((k) => k !== CACHE && k.startsWith("bhl-offline-")).map((k) => caches.delete(k)));
+    await self.clients.claim();
+  })());
+});
+
+// Network first for navigations; the cached offline page is used only when the network request itself fails.
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  if (request.mode !== "navigate" || request.method !== "GET") return;
+  event.respondWith(fetch(request).catch(async () => (await caches.match(OFFLINE_URL)) ?? Response.error()));
+});
 
 self.addEventListener("push", (event) => {
   let data = {};

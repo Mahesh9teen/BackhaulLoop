@@ -33,6 +33,8 @@ import { runCooperativeMatch } from "@/lib/matcher";
 import { canSeeExact, type Handshake } from "@/lib/privacy";
 import { SUPPORTED_LANGS, isLangCode } from "@/lib/translateCore";
 import { zoneFor, ZONES } from "@/lib/zones";
+import { SIMULATOR_RUN_KEY } from "@/lib/onboarding";
+import { useStoredState } from "@/lib/useStoredState";
 import type { Loop, MatchResult } from "@/lib/types";
 import { Badge, CardHeader, EmptyState, IconChip } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/Button";
@@ -55,6 +57,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function Simulator() {
   const { toast } = useToast();
+  const [, markSimulatorRun] = useStoredState(SIMULATOR_RUN_KEY, "");
   const params = useSearchParams();
   const [result, setResult] = useState<MatchResult | null>(null);
   const [running, setRunning] = useState(false);
@@ -102,6 +105,7 @@ export function Simulator() {
       toast({ tone: "info", title: "Ran in your browser", description: "The matching API was unreachable, so the same engine ran locally." });
     }
     setResult(matched);
+    markSimulatorRun("1");
     setSelectedId(initialSelect && matched.loops.some((l) => l.requestId === initialSelect) ? initialSelect : null);
     setRunning(false);
     toast({
@@ -109,7 +113,7 @@ export function Simulator() {
       title: `Matched ${matched.totals.loops} loops`,
       description: `${usd(matched.totals.dollarsSaved)} saved by senders · ${matched.totals.emptyKmCut.toFixed(1)} empty km put to work`,
     });
-  }, [toast]);
+  }, [toast, markSimulatorRun]);
 
   // Deep links (?run=1&loop=<id>) come from the command palette, the Overview modal and the Overview button.
   const runParam = params.get("run");
@@ -233,7 +237,7 @@ export function Simulator() {
           <span className="muted small">{businesses.length} businesses · {legs.length} empty return legs · {requests.length} waiting deliveries</span>
         </div>
         <div className="btn-row">
-          <Button variant="primary" onClick={() => void runMatch()} loading={running} icon={<Play size={16} />}>
+          <Button variant="primary" onClick={() => void runMatch()} loading={running} icon={<Play size={16} />} data-tour="run">
             {running ? "Matching…" : result ? "Run again" : "Run Cooperative Match"}
           </Button>
           {result && !running && <Button variant="ghost" onClick={reset} icon={<RotateCcw size={16} />}>Reset</Button>}

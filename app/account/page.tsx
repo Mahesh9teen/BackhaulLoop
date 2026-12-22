@@ -22,11 +22,11 @@ export default function AccountPage() {
         </div>
         <p className="small faint" style={{ margin: 0 }}>Built for the AWS Amplify Your Ideas hackathon.</p>
       </div>
-      <div className="auth-main">
+      <main className="auth-main" id="main" tabIndex={-1}>
         <div className="auth-card">
           <AccountEntry />
         </div>
-      </div>
+      </main>
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { ButtonLink } from "@/components/ui/Button";
 export default function NotFound() {
   return (
     <div className="auth ambient" style={{ gridTemplateColumns: "1fr" }}>
-      <div className="auth-main">
+      <main className="auth-main" id="main" tabIndex={-1}>
         <div className="card glass stack" style={{ textAlign: "center", justifyItems: "center", maxWidth: 440 }}>
           <span className="icon-chip"><Compass size={18} /></span>
           <h1 style={{ fontSize: "1.8rem", margin: 0 }}>Wrong turn</h1>
@@ -14,7 +14,7 @@ export default function NotFound() {
             <ButtonLink href="/dashboard">Open dashboard</ButtonLink>
           </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

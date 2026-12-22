@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17191d">
+  <title>Offline · BackhaulLoop</title>
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; background: #17191d; color: #e8eaf0; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    main { max-width: 560px; }
+    h1 { margin: 0 0 8px; font-size: 1.6rem; }
+    h2 { margin: 24px 0 6px; font-size: 1.05rem; }
+    p, li { color: #b9bfd0; }
+    ul { padding-left: 1.2rem; margin: 0; }
+    a, button { font: inherit; }
+    .btn { display: inline-block; margin-top: 18px; padding: 10px 18px; border: 0; border-radius: 10px; background: #8b5cf6; color: #fff; font-weight: 600; cursor: pointer; text-decoration: none; }
+    .btn:focus-visible { outline: 3px solid #c4b5fd; outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <main id="main">
+    <h1>You're offline</h1>
+    <p>BackhaulLoop needs a connection to match trips and load your loops. Nothing you did is lost; reconnect and try again.</p>
+    <h2>While you wait</h2>
+    <ul>
+      <li>Loops already accepted keep their pickup and drop-off times; check the message you received.</li>
+      <li>Keep your photos: upload them at pickup and delivery once you are back online.</li>
+      <li>Never share a recipient code until the goods are handed over.</li>
+      <li>If you will be late, tell the other business as soon as you can.</li>
+    </ul>
+    <h2>Good to know</h2>
+    <ul>
+      <li>Exact addresses unlock only after both sides accept a loop.</li>
+      <li>You can cancel a loop before pickup to release the reserved space.</li>
+      <li>Savings and CO₂ figures are modelled estimates, not guarantees.</li>
+    </ul>
+    <button class="btn" type="button" onclick="location.reload()">Try again</button>
+  </main>
+</body>
+</html>

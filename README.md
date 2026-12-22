@@ -51,6 +51,16 @@ The linked preview has a connected backend and private S3 photo storage. A synth
 | `/track/[token]` | **Recipient tracking**: status, destination-area map and delivery code from a sender-issued, revocable link | link only |
 | `/account` | Split-screen sign-in / sign-up | none |
 
+### Onboarding, help and accessibility
+
+* **Getting started checklist** (Overview, dismissible): six steps derived from your real data (simulator run, account, Fleet DNA profile, posted trip, posted delivery, closed loop), never from clicks. Guests see account steps locked.
+* **Product tour**: a spotlight walkthrough that starts once on a first visit to the simulator and replays from the account menu, the command palette ("Take the product tour") or the Help center. Steps whose target is not on screen are skipped.
+* **Help center** (`/dashboard/help`) and per-page help: press `?` anywhere, or use the topbar help button. [`lib/help.ts`](lib/help.ts) holds every guide, and a test fails if a dashboard page ships without one.
+* **Share your impact**: copy a text summary or download a 1200×630 PNG of your ledger totals (Overview shows the labelled demo scenario). The image is drawn in the browser; nothing is uploaded.
+* **Send feedback**: opens a prefilled GitHub issue for review. Nothing is stored by the app and no account or device details are added.
+* **Installable app**: a web manifest, icons and a service worker that shows a small offline page when a page load fails offline. It caches only that page and the icons; API calls and signed-in pages are never cached.
+* **Accessibility**: skip link and focusable `main` landmark on every page type, focus-trapped dialogs that restore focus, live regions for progress, reduced-motion and forced-colors support, and tests for the new components. This is not a formal WCAG audit.
+
 ### Advanced workspace
 
 - **Plan before booking.** Enter local pickup windows, deadline, road distances, average speed, handling time and incremental costs. The planner includes early-arrival waiting and handling at both stops, and rejects missed windows or non-positive participant benefit. Platform contribution may break even but cannot be negative for a feasible result. Inputs are illustrative until replaced; this is not live traffic, a cargo certification or server-enforced scheduling.

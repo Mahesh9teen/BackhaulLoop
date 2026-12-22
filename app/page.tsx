@@ -35,7 +35,7 @@ export default function Home() {
       <div className="grid-bg" />
       <LandingHeader />
 
-      <main>
+      <main id="main" tabIndex={-1}>
         {/* Hero */}
         <section className="hero">
           <div className="container hero-grid">

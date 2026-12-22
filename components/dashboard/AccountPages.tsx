@@ -15,6 +15,7 @@ import { Cooperatives } from "@/components/account/Cooperatives";
 import { ProfileForm } from "@/components/account/ProfileForm";
 import { CardHeader, EmptyState, IconChip, PageHead } from "@/components/ui/primitives";
 import { Kpi } from "./Kpi";
+import { ImpactCard } from "./ImpactCard";
 import { Leaf, Repeat2, Truck, Wallet } from "lucide-react";
 import { formatUsd } from "@/lib/chartMath";
 
@@ -105,6 +106,9 @@ export function LedgerPage() {
             </div>
           )}
         </div>
+        {totals.loops > 0 && (
+          <ImpactCard impact={{ title: "My BackhaulLoop impact", loops: totals.loops, savedUsd: totals.saved + totals.earned, valueLabel: "saved & earned", emptyKm: totals.km, co2Kg: totals.co2, note: "Modelled estimates from my ledger, not audited figures." }} />
+        )}
       </RequireAuth>
     </>
   );

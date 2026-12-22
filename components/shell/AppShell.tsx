@@ -8,11 +8,14 @@ import {
   ClipboardCheck,
   ChevronsUpDown,
   Command as CommandIcon,
+  Compass,
+  Download,
   Home,
   LayoutDashboard,
   LifeBuoy,
   ListChecks,
   MailCheck,
+  MessageSquarePlus,
   Receipt,
   TrendingUp,
   LogIn,
@@ -45,11 +48,15 @@ import { Modal, useLayer } from "@/components/ui/Modal";
 import { Badge } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/Toast";
 import { useMediaQuery } from "@/lib/useIsClient";
+import { useInstallPrompt } from "@/lib/useInstallPrompt";
+import { openFeedback, startTour } from "@/lib/appEvents";
 import { useStoredState } from "@/lib/useStoredState";
 import { useAccount } from "./AccountProvider";
+import { FeedbackDialog } from "./FeedbackDialog";
 import { Logo } from "./Logo";
 import { NotificationBell } from "./NotificationBell";
 import { PageHelpButton } from "./PageHelp";
+import { ProductTour } from "./ProductTour";
 import { ThemeToggle } from "./ThemeToggle";
 
 interface NavItem {
@@ -185,6 +192,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   };
 
   const initial = (profile?.business_name ?? user?.email ?? "?").charAt(0).toUpperCase();
+  const { canInstall, install } = useInstallPrompt();
+  const helpItems: MenuEntry[] = [
+    { id: "tour", label: "Take the tour", icon: <Compass size={15} />, onSelect: startTour },
+    { id: "feedback", label: "Send feedback", icon: <MessageSquarePlus size={15} />, onSelect: openFeedback },
+    ...(canInstall ? [{ id: "install", label: "Install app", icon: <Download size={15} />, onSelect: () => void install() }] : []),
+  ];
   const menuItems: MenuEntry[] = user
     ? [
         { kind: "header", id: "who", title: profile?.business_name ?? "Your account", subtitle: user.email },
@@ -192,6 +205,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         { id: "fleet", label: "Fleet DNA", icon: <Truck size={15} />, href: "/dashboard/fleet" },
         { id: "ledger", label: "Savings ledger", icon: <PiggyBank size={15} />, href: "/dashboard/ledger" },
         { id: "palette", label: "Command palette", icon: <CommandIcon size={15} />, hint: "Ctrl K", onSelect: () => openPalette(true) },
+        ...helpItems,
         { id: "theme", label: theme === "light" ? "Dark theme" : "Light theme", icon: theme === "light" ? <Moon size={15} /> : <Sun size={15} />, onSelect: () => setTheme(theme === "light" ? "dark" : "light") },
         { kind: "separator", id: "s2" },
         { id: "out", label: "Sign out", icon: <LogOut size={15} />, danger: true, onSelect: () => setConfirmOut(true) },
@@ -202,13 +216,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         { id: "in", label: "Sign in", icon: <LogIn size={15} />, href: "/account" },
         { id: "up", label: "Create an account", icon: <UserPlus size={15} />, href: "/account" },
         { id: "palette", label: "Command palette", icon: <CommandIcon size={15} />, hint: "Ctrl K", onSelect: () => openPalette(true) },
+        ...helpItems,
         { id: "theme", label: theme === "light" ? "Dark theme" : "Light theme", icon: theme === "light" ? <Moon size={15} /> : <Sun size={15} />, onSelect: () => setTheme(theme === "light" ? "dark" : "light") },
       ];
 
   return (
     <div className="shell" data-collapsed={collapsed} data-overview={pathname === "/dashboard" ? "true" : undefined}>
       {!isMobile && (
-        <aside className="sidebar" aria-label="Primary">
+        <aside className="sidebar" aria-label="Primary" data-tour="nav">
           <Logo href="/" className="sb-brand" />
           <NavList pathname={pathname} collapsed={collapsed} onNavigate={() => {}} pillId="nav-pill" />
           <div className="sb-spacer" />
@@ -272,7 +287,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             items={menuItems}
             width={260}
             trigger={(props, open) => (
-              <button type="button" className="user-btn" {...props} aria-label="Account menu" data-open={open}>
+              <button type="button" className="user-btn" {...props} aria-label="Account menu" data-open={open} data-tour="account">
                 <span className="avatar">{user ? initial : "G"}</span>
                 <span className="user-name">{user ? (profile?.business_name ?? "Account") : "Guest"}</span>
                 <ChevronsUpDown size={14} className="faint" aria-hidden="true" />
@@ -281,7 +296,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           />
           <ThemeToggle />
         </header>
-        <main className="content" id="main">{children}</main>
+        <main className="content" id="main" tabIndex={-1}>{children}</main>
       </div>
 
       <nav className="bottom-nav" aria-label="Quick navigation">
@@ -318,6 +333,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         </button>
       </nav>
 
+      <FeedbackDialog />
+      <ProductTour />
       <Modal
         open={confirmOut}
         onClose={() => !signingOut && setConfirmOut(false)}

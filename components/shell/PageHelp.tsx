@@ -44,7 +44,7 @@ export function PageHelpButton() {
 
   return (
     <>
-      <button type="button" className="btn ghost small icon" onClick={() => setOpen(true)} aria-label="Help for this page" title="Help for this page (?)">
+      <button type="button" className="btn ghost small icon" data-tour="help" onClick={() => setOpen(true)} aria-label="Help for this page" title="Help for this page (?)">
         <CircleHelp size={18} />
       </button>
       <Modal

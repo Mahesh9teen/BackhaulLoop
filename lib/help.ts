@@ -84,7 +84,7 @@ export const PAGE_HELP: readonly PageHelp[] = [
   {
     path: "/dashboard/ledger", title: "Savings ledger", needsAccount: true,
     summary: "Your monthly record of money saved, empty kilometres used and CO₂ avoided from completed loops.",
-    steps: ["Read the table: one row per month with saved, earned, empty km, CO₂ and loops.", "Use Statements for a formal monthly document."],
+    steps: ["Read the table: one row per month with saved, earned, empty km, CO₂ and loops.", "Use Share your impact to copy a summary or download it as an image.", "Use Statements for a formal monthly document."],
     tips: ["Rows are written only by the database after a loop closes, never by the browser."],
   },
   {
@@ -108,7 +108,7 @@ export const PAGE_HELP: readonly PageHelp[] = [
   {
     path: "/dashboard", title: "Overview", needsAccount: false,
     summary: "Charts and totals for loops, savings and kilometres, with a filterable loop table and live system status.",
-    steps: ["Pick a metric for the charts.", "Filter the loops table.", "Open the simulator or your return trips to start."],
+    steps: ["Follow the Getting started checklist; it ticks itself off from your real activity.", "Pick a metric for the charts.", "Filter the loops table.", "Open the simulator or your return trips to start."],
     tips: ["Without an account you see demo data; sign in to see your own."],
   },
   {
@@ -203,6 +203,10 @@ export const FAQ: readonly Faq[] = [
   { id: "payment", question: "Does BackhaulLoop take payment?", answer: "No. The ledger and statements record modelled savings and the platform fee; the prototype does not move money." },
   { id: "estimates", question: "How accurate are the savings and CO₂ numbers?", answer: "They are modelled estimates from illustrative assumptions, not measurements. Validate them with a pilot before relying on them." },
   { id: "gps", question: "Is GPS required?", answer: "No. Live trip sharing is optional and device-reported. It does not change matching or payment." },
+  { id: "tour", question: "How do I replay the tour?", answer: "Open the account menu (top right) and choose Take the tour, press Ctrl K and type “tour”, or use the button at the top of this page." },
+  { id: "install", question: "Can I install BackhaulLoop as an app?", answer: "Yes. In a browser that supports it, open the account menu and choose Install app, or use your browser's install option. Installed or not, if you lose your connection you will see an offline page with essential tips; trips and loops still need a connection." },
+  { id: "feedback", question: "How do I report a problem or suggest something?", answer: "Choose Send feedback in the account menu or the command palette. It opens a prefilled GitHub issue that you review before sending; BackhaulLoop stores nothing and adds no personal details." },
+  { id: "share-impact", question: "Can I share my results?", answer: "On the Savings ledger (and the Overview demo) use Share your impact to copy a text summary or download an image. It contains only the totals shown and a note that they are estimates." },
   { id: "delivery-code", question: "What if the recipient's code stops working?", answer: "After five wrong attempts the code locks. The sender can issue a replacement code." },
   { id: "tracking-link", question: "How do I stop someone using a tracking link?", answer: "Open the delivery in My loops and press Revoke link. It stops working immediately; otherwise it expires on its own after 72 hours." },
   { id: "sleeping", question: "The app says the backend is unavailable.", answer: "On the free plan the backend can pause after seven idle days. A scheduled health check keeps it awake, and the simulator keeps working without it." },

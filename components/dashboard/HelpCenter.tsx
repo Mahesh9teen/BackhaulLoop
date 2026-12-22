@@ -1,10 +1,12 @@
 "use client";
 
-import { BookOpen, CircleHelp, Compass, Keyboard, Search, ShieldCheck, X } from "lucide-react";
+import { BookOpen, CircleHelp, Compass, Keyboard, MessageSquarePlus, Search, ShieldCheck, X } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { PageHelpBody } from "@/components/shell/PageHelp";
+import { Button } from "@/components/ui/Button";
 import { Badge, CardHeader, EmptyState, IconChip, PageHead } from "@/components/ui/primitives";
+import { openFeedback, startTour } from "@/lib/appEvents";
 import { FAQ, GETTING_STARTED, GLOSSARY, GUIDELINES, PAGE_HELP, searchHelp, SHORTCUTS, type HelpHit } from "@/lib/help";
 
 function Hit({ hit }: { hit: HelpHit }) {
@@ -33,6 +35,12 @@ export function HelpCenter() {
       <PageHead
         title="Help center"
         description="Guides for every page, the rules of the road, answers to common questions and a glossary. Press ? anywhere to open help for the page you are on."
+        actions={
+          <>
+            <Button icon={<Compass size={15} />} onClick={startTour}>Take the tour</Button>
+            <Button icon={<MessageSquarePlus size={15} />} onClick={openFeedback}>Send feedback</Button>
+          </>
+        }
       />
 
       <div className="field-search" style={{ maxWidth: 520 }}>

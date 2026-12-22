@@ -15,6 +15,9 @@ export const metadata: Metadata = {
   title: { default: "BackhaulLoop: fill every empty return trip", template: "%s · BackhaulLoop" },
   description:
     "Match an empty delivery van's return trip with another local small business's waiting delivery along the exact same road, with automated cargo-safety and blind competitor privacy.",
+  applicationName: "BackhaulLoop",
+  appleWebApp: { capable: true, title: "BackhaulLoop", statusBarStyle: "black-translucent" },
+  icons: { apple: "/icons/icon-192.png" },
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#17191d" };
@@ -29,6 +32,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body>
+        <a className="skip-link" href="#main">Skip to main content</a>
         <Providers>{children}</Providers>
       </body>
     </html>

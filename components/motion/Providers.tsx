@@ -7,6 +7,7 @@ import { CommandProvider } from "@/components/command/CommandProvider";
 import { ToastProvider } from "@/components/ui/Toast";
 import { useStoredState } from "@/lib/useStoredState";
 import { RouteProgress } from "./RouteProgress";
+import { ServiceWorkerRegister } from "./ServiceWorkerRegister";
 
 /** Applies the stored theme to <html>. Lives here so every page (and the palette) shares one source of truth. */
 function ThemeSync() {
@@ -42,6 +43,7 @@ export function Providers({ children }: { children: ReactNode }) {
           <ThemeSync />
           <Spotlight />
           <RouteProgress />
+          <ServiceWorkerRegister />
           {children}
           <CommandPalette />
         </CommandProvider>
