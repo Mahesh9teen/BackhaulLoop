@@ -56,6 +56,7 @@ Rivals and signed-out visitors can only call `request_board()` (zone labels) or 
 | `GET /api/track/[token]` | bearer link | calls the anon-executable `shared_tracking` RPC; uniform 404 for any invalid token; `no-store`, `noindex` |
 | `POST /api/ai-cargo` | Bearer JWT | `mode:"describe"`: cargo-trait suggestion (Bedrock, or offline rules when AI is off); `mode:"photo"`: advisory verdict on one recorded handoff photo, gated by `ai_photo_context`, written by the server role via `record_ai_photo_check`; 20/min per IP, 4 KiB cap, 30 photo checks per business per day |
 | `GET /api/health` | none | queries the database; used by the keep-alive workflow |
+| `GET /api/status` | none | read-only service status for the Reliability page: a live database query and one two-character Amazon Translate call (cached 10 minutes), plus configuration checks for S3 and Bedrock and the nightly schedule. Exposes no secret, URL or id; 30/min per IP, report cached 20 s |
 
 `record_handoff()` validates the S3 key format (`handoffs/<request-id>/(pickup|delivery)-<id>.<ext>`) so a client can't register an arbitrary object. Presigned PUT URLs sign `Content-Length` and `Content-Type`, so S3 rejects a body of a different size or type; object metadata is still re-checked before attestation. Add a bucket lifecycle rule for abandoned uploads.
 

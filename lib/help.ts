@@ -100,6 +100,30 @@ export const PAGE_HELP: readonly PageHelp[] = [
     tips: ["Push needs HTTPS and a supporting browser; on iOS add the app to your home screen first.", "Email only reaches verified addresses until the sender domain leaves the SES sandbox."],
   },
   {
+    path: "/dashboard/judges", title: "For judges", needsAccount: false,
+    summary: "A two-minute tour of the app, where each hackathon scoring criterion shows up, and the evidence for every submission requirement.",
+    steps: ["Follow the two-minute tour, starting with the simulator.", "Read where each scoring criterion is demonstrated.", "Check the requirements table; anything not yet linked is marked Pending."],
+    tips: ["Nothing on the tour needs an account.", "Savings and CO₂ are labelled estimates, and the page says no customer results exist yet."],
+  },
+  {
+    path: "/dashboard/case-study", title: "Case study", needsAccount: false,
+    summary: "One demo business's day before and after BackhaulLoop, with every number read from the matching engine.",
+    steps: ["Pick a business from the list.", "Compare Before with With BackhaulLoop.", "Read what the numbers do not prove."],
+    tips: ["These are seeded demo businesses, not customers.", "The weekly figure assumes the same run on five workdays; it is an assumption."],
+  },
+  {
+    path: "/dashboard/about", title: "Under the hood", needsAccount: false,
+    summary: "The AWS services behind the app, what each does and costs, which are working right now, and the design decisions.",
+    steps: ["Read the architecture diagram.", "Scan the services table; the last column is live.", "Open Reliability for the full checks."],
+    tips: ["Costs are expectations from published free-tier limits, not an invoice.", "Pieces marked Built, not deployed are tested but not switched on."],
+  },
+  {
+    path: "/dashboard/status", title: "Reliability", needsAccount: false,
+    summary: "Whether the database, storage, translation, AI advice and nightly job are answering, and what the app does when one is not.",
+    steps: ["Read the overall status.", "Press Check again to re-test.", "Read how each result was established."],
+    tips: ["Some checks are live requests; others only confirm configuration. Each row says which.", "If the status cannot be fetched it says Status unknown, never that everything is fine."],
+  },
+  {
     path: "/dashboard/help", title: "Help center", needsAccount: false,
     summary: "Guides for every page, rules of the road, FAQs and a glossary.",
     steps: ["Search, or browse by page.", "Open any guide to see its steps and tips."],

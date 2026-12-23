@@ -45,6 +45,10 @@ The linked preview has a connected backend and private S3 photo storage. A synth
 | `/dashboard/roi` | **ROI calculator**: interactive unit economics for sender, driver and platform, including the platform fee and its split | none |
 | `/dashboard/validation` | **Problem validation**: private interview/pilot/repeat-use experiments, frozen gates, evidence strength and uncertainty | required |
 | `/dashboard/fleet` · `routes` · `deliveries` · `loops` · `ledger` | The real producer workflow (same Better Auth + RLS calls as before) | required |
+| `/dashboard/judges` | **For judges**: a two-minute tour, where each scoring criterion shows up, and the evidence for each submission requirement (unpublished items are marked Pending) | none |
+| `/dashboard/case-study` | **Case study**: one demo business's run before and after, read from the matching engine and labelled illustrative; says what it does not prove | none |
+| `/dashboard/about` | **Under the hood**: architecture diagram, every AWS service with its role, expected cost and live status, and the design decisions | none |
+| `/dashboard/status` | **Reliability**: live checks of the database and Amazon Translate, configuration checks for storage and AI, and the nightly schedule, with the fallback each one has | none |
 | `/dashboard/help` | **Help center**: a guide for every page, getting-started paths, community guidelines, FAQ, glossary and shortcuts, with search. Press `?` on any page (or use the topbar help button) for that page's guide | none |
 | `/dashboard/statements` | **Statements**: monthly B2B statements with the platform fee, immutable once issued, CSV export and print / PDF | required |
 | `/dashboard/run-sheet` | **Driver run-sheet**: accepted pickups/drop-offs in route order, per-stop evidence, one GPS share for the whole trip | required |
@@ -60,6 +64,10 @@ The linked preview has a connected backend and private S3 photo storage. A synth
 * **Live deliveries card** (Overview): every active delivery with the driver's state ("heading to the pickup", "on the way to the drop-off", "active, on another stop first", "not sharing") and the time to drop, including pickup, loading allowance and the delivery leg, with an arrival clock time.
 * **Privacy rule kept**: a sender sees the trip-level van live only while their own stop is next, so no sender can follow the van to a rival's address. Migration `20261222100002_driver_activity_in_tracking.sql` adds one flag, `driver_sharing`, so every party can be told the driver is active without revealing any position.
 * **Notifications** are checked every 15 seconds while the tab is visible.
+
+### Hackathon showcase pages
+
+[`/dashboard/judges`](lib/judges.ts) lists the requirements with their evidence; set `VIDEO_URL` and `ARTICLE_URL` in that file when the video and article are published and those rows turn from Pending to Done with a link. [`/dashboard/about`](lib/projectInfo.ts) marks the SES/Web Push dispatcher as built but not deployed, because it needs a verified sender and its per-minute schedule would keep a free-plan database awake. The status page labels each result as a live request, a configuration check or a schedule, so nothing is shown as verified that was not.
 
 ### Onboarding, help and accessibility
 

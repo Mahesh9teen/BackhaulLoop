@@ -4,19 +4,23 @@ import { AnimatePresence, motion, type PanInfo } from "framer-motion";
 import {
   ArrowUpRight,
   Activity,
+  Award,
   Calculator,
   ClipboardCheck,
   ChevronsUpDown,
   Command as CommandIcon,
   Compass,
   Download,
+  HeartPulse,
   Home,
   LayoutDashboard,
+  Layers,
   LifeBuoy,
   ListChecks,
   MailCheck,
   MessageSquarePlus,
   Receipt,
+  Store,
   TrendingUp,
   LogIn,
   LogOut,
@@ -86,7 +90,13 @@ const FLEET: NavItem[] = [
   { href: "/dashboard/statements", label: "Statements", icon: Receipt },
   { href: "/dashboard/notifications", label: "Notifications", icon: MailCheck },
 ];
-const ALL = [...WORKSPACE, ...FLEET];
+const ABOUT: NavItem[] = [
+  { href: "/dashboard/judges", label: "For judges", icon: Award, badge: "New" },
+  { href: "/dashboard/case-study", label: "Case study", icon: Store },
+  { href: "/dashboard/about", label: "Under the hood", icon: Layers },
+  { href: "/dashboard/status", label: "Reliability", icon: HeartPulse },
+];
+const ALL = [...WORKSPACE, ...FLEET, ...ABOUT];
 
 const isActive = (pathname: string, href: string) => (href === "/dashboard" ? pathname === href : pathname.startsWith(href));
 
@@ -110,6 +120,8 @@ function NavList({ pathname, collapsed, onNavigate, pillId }: { pathname: string
       {WORKSPACE.map((i) => <Item key={i.href} item={i} pathname={pathname} collapsed={collapsed} onNavigate={onNavigate} pillId={pillId} />)}
       <div className="sb-section">Your fleet</div>
       {FLEET.map((i) => <Item key={i.href} item={i} pathname={pathname} collapsed={collapsed} onNavigate={onNavigate} pillId={pillId} />)}
+      <div className="sb-section">About the project</div>
+      {ABOUT.map((i) => <Item key={i.href} item={i} pathname={pathname} collapsed={collapsed} onNavigate={onNavigate} pillId={pillId} />)}
     </nav>
   );
 }
