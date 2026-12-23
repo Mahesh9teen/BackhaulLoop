@@ -11,6 +11,8 @@
 | `savings_ledger` | one row per business per closed loop | owner (written only by `record_handoff`) |
 | `ledger_rollups` | monthly savings, empty km and CO₂ per business | owner (written only by the nightly job) |
 | `network_impact` | monthly neighbourhood totals, no identifiers | everyone, once ≥ 3 businesses contributed |
+| `account_contacts` | registration details: full name, business name, mobile number (E.164) and whether it is verified, role, business type, city, consent time | **owner only**; written only by `save_contact()`; `phone_verified_at` only by `verify_phone_otp()`; a verified number belongs to one account |
+| `private.phone_otps` / `phone_otp_sends` | one pending salted-hash code per account (10 min, 5 tries) and the send log used for rate limits | nobody (no client grants) |
 
 `vector(8)` layout: `[chill, upright, allergen_free, odor_barrier, emits_odor, absorbs_odor, no_stacking, time_critical]`.
 
@@ -56,6 +58,7 @@ Rivals and signed-out visitors can only call `request_board()` (zone labels) or 
 | `GET /api/track/[token]` | bearer link | calls the anon-executable `shared_tracking` RPC; uniform 404 for any invalid token; `no-store`, `noindex` |
 | `POST /api/ai-cargo` | Bearer JWT | `mode:"describe"`: cargo-trait suggestion (Bedrock, or offline rules when AI is off); `mode:"photo"`: advisory verdict on one recorded handoff photo, gated by `ai_photo_context`, written by the server role via `record_ai_photo_check`; 20/min per IP, 4 KiB cap, 30 photo checks per business per day |
 | `GET /api/health` | none | queries the database; used by the keep-alive workflow |
+| `POST /api/phone/send` | Bearer JWT | texts a 6-digit code to the caller's own saved number (never a number from the request, never returns the code). Reads the target under the caller's identity (`phone_otp_target`), stores the salted hash with the server role (`issue_phone_otp`, service_role only), then publishes via SNS. 503 `sms_unavailable` unless `SMS_ENABLED=true`; 10/min per IP plus per-account limits in the database |
 | `GET /api/status` | none | read-only service status for the Reliability page: a live database query and one two-character Amazon Translate call (cached 10 minutes), plus configuration checks for S3 and Bedrock and the nightly schedule. Exposes no secret, URL or id; 30/min per IP, report cached 20 s |
 
 `record_handoff()` validates the S3 key format (`handoffs/<request-id>/(pickup|delivery)-<id>.<ext>`) so a client can't register an arbitrary object. Presigned PUT URLs sign `Content-Length` and `Content-Type`, so S3 rejects a body of a different size or type; object metadata is still re-checked before attestation. Add a bucket lifecycle rule for abandoned uploads.

@@ -4,6 +4,7 @@ import { clientKey, createRateLimiter } from "@/lib/rateLimit";
 import { s3Configured } from "@/lib/s3";
 import { buildStatusReport, type StatusReport } from "@/lib/status";
 import { probeTranslateService } from "@/lib/translate";
+import { smsEnabled } from "@/lib/sms";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +36,7 @@ export async function GET(request: Request) {
     return Response.json({ error: "Too many requests. Try again in a minute." }, { status: 429, headers: { ...headers, "retry-after": "60" } });
   }
   if (cached && Date.now() - cached.at < REPORT_TTL_MS) return Response.json(cached.report, { headers });
-  const report = await buildStatusReport({ now: Date.now, backendConfigured, probeDatabase, storageConfigured: s3Configured, probeTranslate, aiConfigured });
+  const report = await buildStatusReport({ now: Date.now, backendConfigured, probeDatabase, storageConfigured: s3Configured, probeTranslate, aiConfigured, smsConfigured: smsEnabled });
   cached = { at: Date.now(), report };
   return Response.json(report, { headers });
 }

@@ -57,7 +57,7 @@ export function UnderTheHoodPage() {
             <td><b>{s.name}</b></td>
             <td>{s.role}<div className="small muted">{s.why}</div></td>
             <td className="small">{s.cost}</td>
-            <td>{!s.live ? <Badge tone="dark">Built, not deployed</Badge> : live ? <StatusBadge state={live} /> : <Badge tone="dark">{s.statusId && load.phase === "loading" ? "Checking…" : "In use"}</Badge>}</td>
+            <td>{live ? <StatusBadge state={live} /> : !s.live ? <Badge tone="dark">Built, not deployed</Badge> : <Badge tone="dark">{s.statusId && load.phase === "loading" ? "Checking…" : "In use"}</Badge>}</td>
           </tr>;
         })}</tbody>
       </table></div>

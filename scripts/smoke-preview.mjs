@@ -276,6 +276,37 @@ check(!marked.error && marked.data >= 1, "notifications can be marked read", sho
 const claim = await rpc(driver, "claim_notifications", { p_limit: 5 });
 check(claim.error != null, "only the service role can claim outbox rows");
 
+section("Registration details and mobile verification");
+const noContact = await rpc(sender, "phone_otp_target");
+check(noContact.error != null, "a number cannot be verified before details are saved", short(noContact.error));
+const badPhone = await rpc(sender, "save_contact", { p_full_name: "Synthetic Sender", p_business_name: "SYNTHETIC sender", p_phone: "5035550100", p_work_role: "both", p_business_type: "bakery", p_city: "Denver", p_terms: true });
+check(badPhone.error != null && /invalid_phone/.test(badPhone.error.message ?? ""), "a number without a country code is refused", short(badPhone.error));
+const noTerms = await rpc(sender, "save_contact", { p_full_name: "Synthetic Sender", p_business_name: "SYNTHETIC sender", p_phone: "+1 303 555 0100", p_work_role: "both", p_business_type: "bakery", p_city: "Denver", p_terms: false });
+check(noTerms.error != null && /terms_required/.test(noTerms.error.message ?? ""), "a first registration needs consent", short(noTerms.error));
+const saved = await rpc(sender, "save_contact", { p_full_name: "  Synthetic Sender ", p_business_name: "SYNTHETIC sender", p_phone: "+1 (303) 555-0100", p_work_role: "both", p_business_type: "bakery", p_city: "Denver", p_terms: true });
+check(!saved.error && saved.data?.phone_e164 === "+13035550100" && saved.data?.phone_verified === false, "details save with a normalised number, unverified", short(saved.error ?? saved.data));
+const forgedVerify = await sender.client.from("account_contacts").update({ phone_verified_at: nowIso() }).eq("phone_e164", "+13035550100");
+const contactAfterForge = await sender.client.from("account_contacts").select("phone_verified_at").single();
+check(forgedVerify.error != null || contactAfterForge.data?.phone_verified_at === null, "a business cannot mark its own number verified");
+const rivalContacts = await rival.client.from("account_contacts").select("user_id");
+check((rivalContacts.data ?? []).length === 0, "a rival reads no contact details");
+const target = await rpc(sender, "phone_otp_target");
+check(!target.error && target.data?.phone_e164 === "+13035550100" && target.data?.verified === false, "the target is the caller's own saved number", short(target.error ?? target.data));
+const clientIssue = await rpc(sender, "issue_phone_otp", { p_user_id: target.data?.user_id, p_code: "123456" });
+check(clientIssue.error != null, "a business cannot issue (or choose) its own code");
+const noCode = await rpc(sender, "verify_phone_otp", { p_code: "123456" });
+check(noCode.data?.ok === false && noCode.data?.error === "no_code", "verifying with no code waiting fails", short(noCode.error ?? noCode.data));
+const anonSend = await api(null, "/api/phone/send", { method: "POST" });
+check(anonSend.status === 401, "texting a code needs a signed-in caller", String(anonSend.status));
+const smsSend = await api(sender, "/api/phone/send", { method: "POST" });
+check([503, 200].includes(smsSend.status) && !JSON.stringify(smsSend.body).match(/\b\d{6}\b/), "the send route never returns a code (503 sms_unavailable while texting is off)", short([smsSend.status, smsSend.body]));
+const statusBody = await api(null, "/api/status");
+check(statusBody.body.services?.some((s) => s.id === "sms"), "the status page reports the SMS service", short(statusBody.body.services?.map((s) => s.id)));
+const emailCode = await createClient(backend, key, { auth: { authMode: "token" } }).auth.emailOtp.sendVerificationOtp({ email: `synthetic-otp-${stamp}@example.com` });
+check(!emailCode.error, "the backend accepts an emailed-code request (plugin enabled)", short(emailCode.error));
+const privacyPage = await fetch(`${app}/privacy`);
+check(privacyPage.status === 200, "the terms and privacy page is public");
+
 section("API hardening");
 const translate = await api(sender, "/api/translate", { method: "POST", body: JSON.stringify({ text: "Keep upright", target: "es" }) });
 check(translate.status === 200 && typeof translate.body.text === "string", `translate works for a signed-in user (source: ${translate.body.source})`);

@@ -1,75 +1,179 @@
 "use client";
 
-import { Lock, Mail, ShieldCheck } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { KeyRound, Lock, Mail, ShieldCheck } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { backend } from "@/lib/backend";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
+import { isCompleteCode, OTP_LENGTH, sanitizeCode, secondsLeft } from "@/lib/otp";
+import { parseContact } from "@/lib/registration";
 import { errMessage } from "./errors";
+import { PhoneVerify } from "./PhoneVerify";
+import { RegistrationForm } from "./RegistrationForm";
 
+type Step = "email" | "code" | "details" | "phone";
+
+const EMAIL_RESEND_SECONDS = 60;
+const CONTACT_COLUMNS = "full_name,business_name,phone_e164,phone_verified_at,work_role,business_type,city";
+
+/** Maps the backend's codes to something a shopkeeper can act on. */
+export function codeErrorMessage(err: unknown): string {
+  const o = err as { code?: string; status?: number } | null;
+  if (o?.status === 429 || o?.code === "over_request_rate_limit") return "Too many tries. Wait a minute, then try again.";
+  if (o?.code === "INVALID_OTP" || o?.code === "OTP_EXPIRED") return "That code isn't right, or it has expired. Check it or request a new one.";
+  if (o?.code === "TOO_MANY_ATTEMPTS") return "Too many wrong codes. Request a new one.";
+  return errMessage(err);
+}
+
+/**
+ * Passwordless sign-in and sign-up: email -> 6-digit emailed code -> (first time only) your details -> mobile number code.
+ * A signed-in account with no saved details is sent to the details step, which covers older accounts and abandoned sign-ups.
+ */
 export function AuthForm({ onDone, bare = false }: { onDone: () => void | Promise<void>; bare?: boolean }) {
   const { toast } = useToast();
-  const [mode, setMode] = useState<"in" | "up">("in");
+  const [step, setStep] = useState<Step>("email");
+  const [usePassword, setUsePassword] = useState(false);
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [phone, setPhone] = useState("");
+  const [resendStartedMs, setResendStartedMs] = useState(0);
+  const [now, setNow] = useState(Date.now);
+  const root = useRef<HTMLDivElement>(null);
+  const left = secondsLeft(EMAIL_RESEND_SECONDS, resendStartedMs, now);
 
-  async function submit(e: FormEvent<HTMLFormElement>) {
+  useEffect(() => {
+    if (left <= 0) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [left]);
+
+  // Move focus to the first field of each new step so keyboard and screen-reader users land in the right place.
+  useEffect(() => {
+    root.current?.querySelector<HTMLElement>("[data-step-focus]")?.focus();
+  }, [step, usePassword]);
+
+  const finish = useCallback(async (welcome: string, address: string) => {
+    toast({ tone: "success", title: welcome, description: address });
+    await onDone();
+  }, [onDone, toast]);
+
+  /** After any successful sign-in: carry on to the details step only if this account has none yet. */
+  const afterSignedIn = useCallback(async (address: string) => {
+    const result = await backend().from("account_contacts").select(CONTACT_COLUMNS).maybeSingle();
+    if (result.error) throw result.error;
+    if (parseContact(result.data)) { await finish("Welcome back", address); return; }
+    setStep("details");
+  }, [finish]);
+
+  const startCodeStep = () => { setCode(""); setResendStartedMs(Date.now()); setNow(Date.now()); setStep("code"); };
+
+  async function submitEmail(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
-    const email = String(form.get("email")).trim();
-    const password = String(form.get("password"));
-    setBusy(true);
-    setError(null);
+    const address = String(form.get("email") ?? "").trim();
+    setEmail(address); setBusy(true); setError(null);
     try {
-      const { error: err } =
-        mode === "up"
-          ? await backend().auth.signUp.email({ email, password, name: email.split("@")[0] })
-          : await backend().auth.signIn.email({ email, password });
-      if (err) throw err;
-      toast({ tone: "success", title: mode === "up" ? "Account created" : "Welcome back", description: email });
-      await onDone();
+      if (usePassword) {
+        const { error: err } = await backend().auth.signIn.email({ email: address, password: String(form.get("password") ?? "") });
+        if (err) throw err;
+        await afterSignedIn(address);
+      } else {
+        const result = await backend().auth.emailOtp.sendVerificationOtp({ email: address });
+        if (result.error) throw result.error;
+        startCodeStep();
+      }
     } catch (err) {
-      const message = errMessage(err);
+      const message = usePassword ? errMessage(err) : codeErrorMessage(err);
       setError(message);
-      toast({ tone: "error", title: mode === "up" ? "Couldn't create your account" : "Couldn't sign you in", description: message });
-    } finally {
-      setBusy(false);
-    }
+      toast({ tone: "error", title: usePassword ? "Couldn't sign you in" : "Couldn't send the code", description: message });
+    } finally { setBusy(false); }
   }
 
+  async function submitCode(e: FormEvent) {
+    e.preventDefault();
+    if (!isCompleteCode(code)) { setError(`Enter the ${OTP_LENGTH}-digit code from your email.`); return; }
+    setBusy(true); setError(null);
+    try {
+      const { error: err } = await backend().auth.signIn.emailOtp({ email, otp: sanitizeCode(code) });
+      if (err) throw err;
+      await afterSignedIn(email);
+    } catch (err) {
+      const message = codeErrorMessage(err);
+      setError(message);
+      toast({ tone: "error", title: "Couldn't verify the code", description: message });
+    } finally { setBusy(false); }
+  }
+
+  async function resendCode() {
+    setBusy(true); setError(null);
+    try {
+      const result = await backend().auth.emailOtp.sendVerificationOtp({ email });
+      if (result.error) throw result.error;
+      setCode(""); setResendStartedMs(Date.now()); setNow(Date.now());
+      toast({ tone: "info", title: "New code sent", description: email });
+    } catch (err) { setError(codeErrorMessage(err)); }
+    finally { setBusy(false); }
+  }
+
+  const titles: Record<Step, { h: string; p: string }> = {
+    email: { h: usePassword ? "Sign in with your password" : "Sign in or create your account", p: usePassword ? "For accounts created with a password." : "We email you a 6-digit code. No password to remember." },
+    code: { h: "Check your email", p: `We sent a ${OTP_LENGTH}-digit code to ${email}. It can take a minute.` },
+    details: { h: "Tell us about your business", p: "Step 2 of 3 · Your email is verified." },
+    phone: { h: "Confirm your mobile number", p: "Step 3 of 3 · We text a code to be sure it's yours." },
+  };
+
   return (
-    <form className={bare ? "stack" : "card glass stack"} onSubmit={submit} style={bare ? { width: "100%" } : undefined}>
+    <div ref={root} className={bare ? "stack" : "card glass stack"} style={bare ? { width: "100%" } : undefined}>
       <div>
-        <h2 style={{ fontSize: "1.5rem", marginBottom: 6 }}>{mode === "in" ? "Welcome back" : "Create your producer account"}</h2>
-        <p className="muted small" style={{ margin: 0 }}>
-          {mode === "in" ? "Sign in to manage your fleet, routes and loops." : "Free on the Amplify Basic plan. Takes under a minute."}
-        </p>
+        <h2 style={{ fontSize: "1.5rem", marginBottom: 6 }}>{titles[step].h}</h2>
+        <p className="muted small" style={{ margin: 0 }} role="status" aria-live="polite">{titles[step].p}</p>
       </div>
       {error && <div className="alert" role="alert">{error}</div>}
-      <div className="field" style={{ marginBottom: 0 }}>
-        <label htmlFor="email">Email</label>
-        <div className="input-icon">
-          <Mail size={16} />
-          <input id="email" name="email" type="email" autoComplete="email" placeholder="you@bakery.com" required />
+
+      {step === "email" && <form className="stack" onSubmit={submitEmail} aria-label={usePassword ? "Sign in with password" : "Sign in with an emailed code"}>
+        <div className="field" style={{ marginBottom: 0 }}>
+          <label htmlFor="email">Email</label>
+          <div className="input-icon"><Mail size={16} /><input id="email" name="email" type="email" autoComplete="email" placeholder="you@bakery.com" defaultValue={email} data-step-focus required /></div>
         </div>
-      </div>
-      <div className="field" style={{ marginBottom: 0 }}>
-        <label htmlFor="password">Password</label>
-        <div className="input-icon">
-          <Lock size={16} />
-          <input id="password" name="password" type="password" autoComplete={mode === "in" ? "current-password" : "new-password"} placeholder="8+ characters" minLength={8} required />
+        {usePassword && <div className="field" style={{ marginBottom: 0 }}>
+          <label htmlFor="password">Password</label>
+          <div className="input-icon"><Lock size={16} /><input id="password" name="password" type="password" autoComplete="current-password" minLength={8} required /></div>
+        </div>}
+        <Button variant="primary" size="lg" block loading={busy}>{busy ? "Please wait…" : usePassword ? "Sign in" : "Email me a code"}</Button>
+        <p className="small muted" style={{ margin: 0, textAlign: "center" }}>
+          {usePassword ? "Prefer a code?" : "Have an older account with a password?"}{" "}
+          <button type="button" onClick={() => { setUsePassword(!usePassword); setError(null); }} style={{ background: "none", border: 0, color: "var(--brand)", font: "inherit", fontWeight: 600, cursor: "pointer", padding: 0 }}>
+            {usePassword ? "Email me a code" : "Use your password"}
+          </button>
+        </p>
+        {!usePassword && <p className="xs faint" style={{ margin: 0, textAlign: "center" }}>New here? Enter your email: we create your account once you confirm it.</p>}
+      </form>}
+
+      {step === "code" && <form className="stack" onSubmit={submitCode} noValidate aria-label="Enter your emailed code">
+        <div className="field" style={{ marginBottom: 0 }}>
+          <label htmlFor="email-code">6-digit code</label>
+          <div className="input-icon"><KeyRound size={16} /><input id="email-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*" maxLength={OTP_LENGTH + 2} value={code} data-step-focus
+            onChange={(e) => setCode(sanitizeCode(e.target.value))} placeholder="123456" style={{ letterSpacing: "0.3em", fontSize: "1.2rem" }} /></div>
         </div>
-      </div>
-      <Button variant="primary" size="lg" block loading={busy}>{busy ? "Please wait…" : mode === "in" ? "Sign in" : "Create account"}</Button>
-      <p className="small muted" style={{ margin: 0, textAlign: "center" }}>
-        {mode === "in" ? "New here?" : "Already registered?"}{" "}
-        <button type="button" onClick={() => setMode(mode === "in" ? "up" : "in")} style={{ background: "none", border: 0, color: "var(--brand)", font: "inherit", fontWeight: 600, cursor: "pointer", padding: 0 }}>
-          {mode === "in" ? "Create an account" : "Sign in"}
-        </button>
-      </p>
+        <Button variant="primary" size="lg" block loading={busy} disabled={!isCompleteCode(code)}>{busy ? "Checking…" : "Verify and continue"}</Button>
+        <div className="row-between">
+          <button type="button" className="btn ghost small" onClick={() => { setStep("email"); setError(null); }}>Use a different email</button>
+          <button type="button" className="btn ghost small" disabled={left > 0 || busy} onClick={() => void resendCode()}>{left > 0 ? `Resend in ${left}s` : "Resend code"}</button>
+        </div>
+      </form>}
+
+      {step === "details" && <RegistrationForm contact={null} onSaved={async ({ phoneVerified, phoneE164 }) => {
+        if (phoneVerified) { await finish("You're all set", email); return; }
+        setPhone(phoneE164); setStep("phone");
+      }} />}
+
+      {step === "phone" && <PhoneVerify phoneE164={phone} onVerified={() => finish("Number verified", email)} onSkip={() => void finish("Account ready", email)} />}
+
       <p className="xs faint" style={{ margin: 0, display: "flex", gap: 6, alignItems: "center", justifyContent: "center" }}>
         <ShieldCheck size={13} /> Better Auth · every query runs as you under row-level security
       </p>
-    </form>
+    </div>
   );
 }

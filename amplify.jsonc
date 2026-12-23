@@ -12,7 +12,10 @@
   "backend": {
     "auth": {
       "appName": "BackhaulLoop",
-      "emailAndPassword": { "enabled": true, "minPasswordLength": 8 }
+      "emailAndPassword": { "enabled": true, "minPasswordLength": 8 },
+      "plugins": {
+        "emailOtp": { "enabled": true }
+      }
     }
   }
 }

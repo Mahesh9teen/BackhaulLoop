@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { backend, backendConfigured } from "@/lib/backend";
 import { errMessage } from "@/components/account/errors";
 import type { Profile } from "@/components/account/ProfileForm";
+import { parseContact, type Contact } from "@/lib/registration";
 
 export interface LedgerRow {
   month: string;
@@ -19,6 +20,8 @@ interface AccountState {
   ready: boolean;
   user: { id: string; email: string } | null;
   profile: Profile | null;
+  /** Registration details (name, mobile number and its verification); null until the person has saved them. */
+  contact: Contact | null;
   ledger: LedgerRow[];
   error: string | null;
   refreshKey: number;
@@ -42,6 +45,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(() => !backendConfigured());
   const [user, setUser] = useState<AccountState["user"]>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [contact, setContact] = useState<Contact | null>(null);
   const [ledger, setLedger] = useState<LedgerRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -53,6 +57,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       if (!u) {
         setUser(null);
         setProfile(null);
+        setContact(null);
         setLedger([]);
         return;
       }
@@ -60,6 +65,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       const p = await backend().from("producer_profiles").select("user_id,business_name,vehicle_type,preferred_lang").maybeSingle();
       if (p.error) throw p.error;
       setProfile((p.data as Profile | null) ?? null);
+      // Older deployments without the contacts table simply show no contact; this must never block the workspace.
+      const c = await backend().from("account_contacts").select("full_name,business_name,phone_e164,phone_verified_at,work_role,business_type,city").maybeSingle();
+      setContact(c.error ? null : parseContact(c.data));
       const l = await backend().from("monthly_savings").select("month,saved_usd,earned_usd,empty_km_cut,co2_kg,loops").order("month", { ascending: false });
       if (!l.error) setLedger((l.data ?? []) as LedgerRow[]);
       setError(null);
@@ -83,12 +91,13 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     await backend().auth.signOut();
     setUser(null);
     setProfile(null);
+    setContact(null);
     setLedger([]);
   }, []);
 
   const value = useMemo(
-    () => ({ configured, ready, user, profile, ledger, error, refreshKey, refresh, bump, signOut }),
-    [configured, ready, user, profile, ledger, error, refreshKey, refresh, bump, signOut],
+    () => ({ configured, ready, user, profile, contact, ledger, error, refreshKey, refresh, bump, signOut }),
+    [configured, ready, user, profile, contact, ledger, error, refreshKey, refresh, bump, signOut],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

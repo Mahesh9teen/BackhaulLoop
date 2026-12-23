@@ -1,7 +1,7 @@
 export type ServiceState = "operational" | "fallback" | "down" | "not_configured";
 /** How the state was established: a live request now, a configuration check, or a fixed schedule the app cannot observe. */
 export type CheckKind = "live" | "config" | "schedule";
-export type ServiceId = "database" | "storage" | "translation" | "ai" | "nightly";
+export type ServiceId = "database" | "storage" | "translation" | "ai" | "sms" | "nightly";
 
 export interface ServiceStatus {
   id: ServiceId;
@@ -46,6 +46,7 @@ export interface StatusProbes {
   /** ok = Amazon Translate answered; otherwise the offline phrasebook is covering, with the error class when known. */
   probeTranslate: () => Promise<{ ok: boolean; reason?: string }>;
   aiConfigured: () => boolean;
+  smsConfigured: () => boolean;
 }
 
 const elapsed = (start: number, now: () => number) => Math.max(0, Math.round(now() - start));
@@ -95,6 +96,12 @@ export async function buildStatusReport(probes: StatusProbes): Promise<StatusRep
     : { id: "ai", label: "Cargo and photo advice (Amazon Bedrock)", state: "fallback", check: "config", latencyMs: null,
       detail: "No model is configured, so cargo advice uses built-in rules and photo checks are off." });
 
+  services.push(probes.smsConfigured()
+    ? { id: "sms", label: "Mobile-number codes (Amazon SNS)", state: "operational", check: "config", latencyMs: null,
+      detail: "Text-message codes are switched on. Whether a given number can receive them is known only when a code is sent." }
+    : { id: "sms", label: "Mobile-number codes (Amazon SNS)", state: "fallback", check: "config", latencyMs: null,
+      detail: "Text-message codes are not switched on, so numbers are saved but stay unverified. Email codes are unaffected." });
+
   services.push({ id: "nightly", label: "Overnight re-match and rollups (AWS Lambda)", state: "operational", check: "schedule", latencyMs: null,
     detail: "Scheduled for 02:00 UTC by EventBridge. This page cannot read its run history; it is invoked and logged in CloudWatch." });
 
@@ -103,7 +110,7 @@ export async function buildStatusReport(probes: StatusProbes): Promise<StatusRep
 
 const STATES: readonly ServiceState[] = ["operational", "fallback", "down", "not_configured"];
 const CHECKS: readonly CheckKind[] = ["live", "config", "schedule"];
-const IDS: readonly ServiceId[] = ["database", "storage", "translation", "ai", "nightly"];
+const IDS: readonly ServiceId[] = ["database", "storage", "translation", "ai", "sms", "nightly"];
 const record = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 export function parseStatusReport(value: unknown): StatusReport {

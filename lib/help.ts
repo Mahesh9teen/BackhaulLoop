@@ -48,7 +48,7 @@ export const PAGE_HELP: readonly PageHelp[] = [
   {
     path: "/dashboard/fleet", title: "Fleet DNA", needsAccount: true,
     summary: "Your business profile and vehicle: capacity, temperature range and what it can safely carry.",
-    steps: ["Fill in your business name, vehicle capacity and temperature capability.", "Save. Matching uses this profile to block unsafe cargo pairings.", "Optionally join or create a private cooperative further down the page."],
+    steps: ["Check your contact details at the top, and verify your mobile number if it is not yet verified.", "Fill in your business name, vehicle capacity and temperature capability.", "Save. Matching uses this profile to block unsafe cargo pairings.", "Optionally join or create a private cooperative further down the page."],
     tips: ["Be accurate: an ambient van will never be matched with cargo that needs 4 °C."],
   },
   {
@@ -137,9 +137,9 @@ export const PAGE_HELP: readonly PageHelp[] = [
   },
   {
     path: "/account", title: "Sign in / sign up", needsAccount: false,
-    summary: "Create an account with email and password to post real routes and deliveries.",
-    steps: ["Create an account (password of at least 8 characters).", "Complete Fleet DNA.", "Post a return trip or a delivery."],
-    tips: ["You can explore the simulator, studio, planner and ROI calculator without an account."],
+    summary: "Sign in or create an account with your email: we send a 6-digit code, then ask for a few details and confirm your mobile number.",
+    steps: ["Enter your email and the 6-digit code we email you. There is no password to remember.", "New here? Add your name, business name and mobile number, and agree to the terms and privacy notice.", "Confirm your mobile number with the code we text you (when texting is available).", "Complete Fleet DNA, then post a return trip or a delivery."],
+    tips: ["You can explore the simulator, studio, planner and ROI calculator without an account.", "Older accounts created with a password can still sign in with it.", "Your number can be verified later from Fleet DNA."],
   },
 ];
 
@@ -219,6 +219,10 @@ export const GUIDELINES: readonly Guideline[] = [
 export const FAQ: readonly Faq[] = [
   { id: "need-account", question: "Do I need an account to try it?", answer: "No. The simulator, route studio, feasibility planner and ROI calculator work without signing in. You need an account to post real routes and deliveries." },
   { id: "who-sees-address", question: "Who can see my exact address?", answer: "Only the other party in a loop, and only after both of you have accepted it. Everyone else sees zone labels." },
+  { id: "email-code", question: "How do I sign in? I have no password.", answer: "Enter your email and we send a 6-digit code. Type it in and you are signed in; the first time, your account is created once the code is confirmed. Codes are single-use and expire, and you can ask for a new one after a minute. Accounts made earlier with a password can still use “Use your password”." },
+  { id: "phone-code", question: "Why is my mobile number marked not verified?", answer: "We text a 6-digit code to confirm the number is yours. If texting is not switched on for this deployment, or you skipped the step, the number is saved but stays unverified. Open Fleet DNA and choose Verify my number whenever texting is available. Codes last 10 minutes, allow five wrong tries and can be requested up to five times an hour." },
+  { id: "who-sees-contact", question: "Who can see my name, email and mobile number?", answer: "Only you. Other businesses never see them: rivals see zone labels, weights and rounded prices, and a counterparty sees only what a loop needs. Read the terms and privacy notice for what is collected and why." },
+  { id: "change-phone", question: "Can I change my mobile number?", answer: "Yes, from Fleet DNA. A new number starts unverified and needs a new code. A number already verified by another account cannot be claimed." },
   { id: "no-matches", question: "Why do I have no matches?", answer: "A delivery matches only if both its pickup and drop-off are inside the driver's detour limit, the drop-off comes after the pickup along the road, the cargo is compatible with the van, and the timing and capacity work. Try a larger detour limit, a wider time window, or check the feasibility planner for the exact rejection reason." },
   { id: "unsafe-cargo", question: "Why was a match blocked for safety?", answer: "Hard cargo rules stop unsafe pairings, for example cargo needing 4 °C in an ambient van, or strong-smelling cargo beside delicate flowers. These cannot be overridden." },
   { id: "cancel", question: "Can I cancel a loop?", answer: "Yes, before pickup. Cancelling releases the reserved capacity so another delivery can use it." },

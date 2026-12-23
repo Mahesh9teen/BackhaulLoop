@@ -13,6 +13,7 @@ import { RunSheetView } from "@/components/account/RunSheetView";
 import { DeliveryPlans } from "@/components/account/DeliveryPlans";
 import { Cooperatives } from "@/components/account/Cooperatives";
 import { ProfileForm } from "@/components/account/ProfileForm";
+import { ContactCard } from "@/components/account/ContactCard";
 import { CardHeader, EmptyState, IconChip, PageHead } from "@/components/ui/primitives";
 import { Kpi } from "./Kpi";
 import { ImpactCard } from "./ImpactCard";
@@ -20,12 +21,12 @@ import { Leaf, Repeat2, Truck, Wallet } from "lucide-react";
 import { formatUsd } from "@/lib/chartMath";
 
 export function FleetPage() {
-  const { user, profile, bump } = useAccount();
+  const { user, profile, contact, bump } = useAccount();
   return (
     <>
       <PageHead title="Fleet DNA" description="Describe your vehicle and driver language. It decides which cargo your van can carry safely and which language handling notes arrive in." />
       <RequireAuth needsProfile={false}>
-        {user && <div className="stack"><ProfileForm userId={user.id} profile={profile} onSaved={bump} /><Cooperatives /></div>}
+        {user && <div className="stack"><ContactCard /><ProfileForm userId={user.id} profile={profile} suggestedName={contact?.businessName} onSaved={bump} /><Cooperatives /></div>}
       </RequireAuth>
     </>
   );

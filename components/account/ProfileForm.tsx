@@ -18,7 +18,7 @@ export interface Profile {
   preferred_lang: string;
 }
 
-export function ProfileForm({ userId, profile, onSaved }: { userId: string; profile: Profile | null; onSaved: () => void }) {
+export function ProfileForm({ userId, profile, suggestedName, onSaved }: { userId: string; profile: Profile | null; suggestedName?: string; onSaved: () => void }) {
   const { toast } = useToast();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,7 +57,7 @@ export function ProfileForm({ userId, profile, onSaved }: { userId: string; prof
       {error && <div className="alert" role="alert" style={{ marginBottom: 14 }}>{error}</div>}
       <div className="field">
         <label htmlFor="business_name">Business name</label>
-        <input id="business_name" name="business_name" defaultValue={profile?.business_name} minLength={2} maxLength={80} required />
+        <input id="business_name" name="business_name" defaultValue={profile?.business_name ?? suggestedName} minLength={2} maxLength={80} required />
       </div>
       <div className="grid-2">
         <div className="field">

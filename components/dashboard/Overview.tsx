@@ -43,6 +43,7 @@ import { runCooperativeMatch } from "@/lib/matcher";
 import type { Loop } from "@/lib/types";
 import { zoneFor } from "@/lib/zones";
 import { GettingStarted } from "./GettingStarted";
+import { ContactNudge } from "@/components/account/ContactCard";
 import { ImpactCard } from "./ImpactCard";
 import { LiveDeliveries } from "./LiveDeliveries";
 
@@ -166,6 +167,7 @@ export function Overview() {
         actions={<ButtonLink href="/dashboard/simulator?run=1" variant="primary" icon={<Radar size={16} />}>Run the simulator</ButtonLink>}
       />
 
+      <ContactNudge />
       <LiveDeliveries />
       <GettingStarted />
 

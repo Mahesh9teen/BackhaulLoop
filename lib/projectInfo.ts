@@ -27,6 +27,8 @@ export const AWS_SERVICES: readonly AwsService[] = [
     why: "Helps a busy shopkeeper fill in safety details; it can only raise a safety flag, never lower one.", cost: "Pay per use, and only when a model is configured. Off by default.", statusId: "ai", live: true },
   { id: "ses", name: "Amazon SES and Web Push dispatcher", role: "Emails and browser pushes for proposals, pickups and deliveries, driven by the transactional notification outbox.",
     why: "Built and unit-tested, but not deployed here: it needs a verified sender, and its per-minute schedule would keep a free-plan database awake.", cost: "Not running, so $0 today.", live: false },
+  { id: "sns", name: "Amazon SNS (text-message codes)", role: "Texts a 6-digit code to a new account's mobile number. Codes are generated and checked by our own database functions, stored only as salted hashes.",
+    why: "The Amplify backend has no phone sign-in, so phone verification is built here. It stays off until the AWS account is enabled for SMS and the app role may publish; until then numbers are saved as unverified.", cost: "Pay per message, only when switched on. Not running, so $0 today.", statusId: "sms", live: false },
   { id: "cloudwatch", name: "Amazon CloudWatch Logs", role: "Receives the Lambda's one-line JSON run summary.", why: "Lets an operator see what each nightly run proposed.", cost: "Free tier 5 GB, billed separately beyond it.", live: true },
 ];
 
