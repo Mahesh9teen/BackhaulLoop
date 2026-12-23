@@ -12,6 +12,7 @@ import {
   Compass,
   Download,
   HeartPulse,
+  ShieldCheck,
   Home,
   LayoutDashboard,
   Layers,
@@ -89,6 +90,7 @@ const FLEET: NavItem[] = [
   { href: "/dashboard/ledger", label: "Savings ledger", icon: PiggyBank },
   { href: "/dashboard/statements", label: "Statements", icon: Receipt },
   { href: "/dashboard/notifications", label: "Notifications", icon: MailCheck },
+  { href: "/dashboard/privacy", label: "Privacy & data", icon: ShieldCheck },
 ];
 const ABOUT: NavItem[] = [
   { href: "/dashboard/judges", label: "For judges", icon: Award, badge: "New" },

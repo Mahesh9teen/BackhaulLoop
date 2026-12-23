@@ -1,4 +1,4 @@
-import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectsCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { createClient } from "@aws-amplifygen3/backend-client-js";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { randomBytes } from "node:crypto";
@@ -77,4 +77,20 @@ export async function recordAiPhotoCheck(args: { requestId: string; stage: "pick
     p_request_id: args.requestId, p_stage: args.stage, p_key: args.key, p_actor_id: args.actorId, p_verdict: args.verdict, p_model: args.model,
   });
   if (result.error) throw Object.assign(new Error(`AI check could not be saved (${result.error.code})`), { code: result.error.code });
+}
+
+/** Deletes proof photos by key (account erasure). Only keys under `handoffs/` are honoured. Returns how many S3 reported deleted. */
+export async function deletePhotos(keys: string[]): Promise<number> {
+  if (!s3Configured()) throw new Error("storage_not_configured");
+  const s3 = new S3Client({ region: process.env.BUCKET_REGION });
+  const safe = keys.filter((k) => k.startsWith("handoffs/"));
+  let deleted = 0;
+  for (let i = 0; i < safe.length; i += 1000) {
+    const out = await s3.send(new DeleteObjectsCommand({
+      Bucket: process.env.BUCKET_NAME, Delete: { Objects: safe.slice(i, i + 1000).map((Key) => ({ Key })), Quiet: false },
+    }));
+    if (out.Errors?.length) throw new Error("photo_delete_failed");
+    deleted += out.Deleted?.length ?? 0;
+  }
+  return deleted;
 }

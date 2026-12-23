@@ -1,11 +1,12 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { fetchPhotoBytes, handoffKey, PhotoTooLargeError, presignUpload, recordAiPhotoCheck, presignView, s3Configured, verifyAndAttestPhoto } from "@/lib/s3";
+import { deletePhotos, fetchPhotoBytes, handoffKey, PhotoTooLargeError, presignUpload, recordAiPhotoCheck, presignView, s3Configured, verifyAndAttestPhoto } from "@/lib/s3";
 const mocks = vi.hoisted(() => ({ head: vi.fn(), rpc: vi.fn(), client: vi.fn(), sign: vi.fn(), credentials: vi.fn() }));
 vi.mock("@aws-sdk/client-s3", () => ({
   S3Client: class { send = mocks.head; config = { credentials: mocks.credentials }; },
   HeadObjectCommand: class { constructor(public input: unknown) {} },
   PutObjectCommand: class { constructor(public input: unknown) {} },
   GetObjectCommand: class { constructor(public input: unknown) {} },
+  DeleteObjectsCommand: class { constructor(public input: unknown) {} },
 }));
 vi.mock("@aws-sdk/s3-request-presigner", () => ({ getSignedUrl: mocks.sign }));
 vi.mock("@aws-amplifygen3/backend-client-js", () => ({ createClient: mocks.client }));
@@ -97,4 +98,19 @@ it("saves an AI verdict through the server IAM client and keeps the database err
   });
   mocks.rpc.mockResolvedValue({ error: { code: "54000" } });
   await expect(recordAiPhotoCheck(args)).rejects.toMatchObject({ code: "54000" });
+});
+it("deletes only handoff photos, in batches of 1000, and counts what S3 reports", async () => {
+  const keys = Array.from({ length: 1001 }, (_, i) => `handoffs/synthetic/p-${i}.png`);
+  mocks.head.mockImplementation(async (command: { input: { Delete: { Objects: unknown[] } } }) => ({ Deleted: command.input.Delete.Objects }));
+  expect(await deletePhotos([...keys, "somewhere-else/secret.png", "../handoffs-evil"])).toBe(1001);
+  expect(mocks.head).toHaveBeenCalledTimes(2);
+  expect(mocks.head.mock.calls[0][0].input).toMatchObject({ Bucket: "synthetic-private-photos", Delete: { Objects: expect.any(Array) } });
+  expect(mocks.head.mock.calls[0][0].input.Delete.Objects).toHaveLength(1000);
+  expect(JSON.stringify(mocks.head.mock.calls)).not.toContain("secret.png");
+});
+it("refuses to delete without storage and treats a partial S3 failure as a failure", async () => {
+  mocks.head.mockResolvedValue({ Deleted: [], Errors: [{ Key: "handoffs/synthetic/p-1.png", Code: "AccessDenied" }] });
+  await expect(deletePhotos(["handoffs/synthetic/p-1.png"])).rejects.toThrow("photo_delete_failed");
+  vi.stubEnv("BUCKET_NAME", "");
+  await expect(deletePhotos(["handoffs/synthetic/p-1.png"])).rejects.toThrow("storage_not_configured");
 });

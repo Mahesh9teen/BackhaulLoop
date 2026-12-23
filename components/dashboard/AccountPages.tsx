@@ -1,7 +1,7 @@
 "use client";
 
 import { PiggyBank } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { AreaChart } from "@/components/charts/Charts";
 import { LoopsView } from "./LoopsView";
 import { RequireAuth } from "@/components/shell/RequireAuth";
@@ -14,6 +14,8 @@ import { DeliveryPlans } from "@/components/account/DeliveryPlans";
 import { Cooperatives } from "@/components/account/Cooperatives";
 import { ProfileForm } from "@/components/account/ProfileForm";
 import { ContactCard } from "@/components/account/ContactCard";
+import { AccountDeletedNotice, DataExportCard, DeleteAccountCard, SessionsCard } from "@/components/account/PrivacyData";
+import type { ErasureResult } from "@/lib/accountData";
 import { CardHeader, EmptyState, IconChip, PageHead } from "@/components/ui/primitives";
 import { Kpi } from "./Kpi";
 import { ImpactCard } from "./ImpactCard";
@@ -28,6 +30,19 @@ export function FleetPage() {
       <RequireAuth needsProfile={false}>
         {user && <div className="stack"><ContactCard /><ProfileForm userId={user.id} profile={profile} suggestedName={contact?.businessName} onSaved={bump} /><Cooperatives /></div>}
       </RequireAuth>
+    </>
+  );
+}
+
+export function PrivacyDataPage() {
+  const { user } = useAccount();
+  const [deleted, setDeleted] = useState<ErasureResult | null>(null);
+  return (
+    <>
+      <PageHead title="Privacy & data" description="Your data is yours: download it, see where you are signed in, or delete your account. Read the full privacy notice at /privacy." />
+      {deleted ? <AccountDeletedNotice result={deleted} /> : <RequireAuth needsProfile={false}>
+        {user && <div className="stack"><DataExportCard /><SessionsCard /><DeleteAccountCard onDeleted={setDeleted} /></div>}
+      </RequireAuth>}
     </>
   );
 }

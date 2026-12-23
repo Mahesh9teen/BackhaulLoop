@@ -307,6 +307,34 @@ check(!emailCode.error, "the backend accepts an emailed-code request (plugin ena
 const privacyPage = await fetch(`${app}/privacy`);
 check(privacyPage.status === 200, "the terms and privacy page is public");
 
+section("Data export, sessions and account deletion");
+const leaver = await user("leaver", "leaver");
+await rpc(leaver, "save_contact", { p_full_name: "Synthetic Leaver", p_business_name: "SYNTHETIC leaver", p_phone: "+1 303 555 0111", p_work_role: "both", p_business_type: "bakery", p_city: "Denver", p_terms: true });
+await leaver.client.from("delivery_requests").insert({ pickup: wkt(-104.99, 39.7425), dropoff: wkt(-104.95, 39.7525), payload_kg: 5, handling_note: "SYNTHETIC leaver note", cargo_profile: CARGO });
+const whoami = await rpc(leaver, "my_account_id");
+check(!whoami.error && typeof whoami.data === "string" && whoami.data.length > 0, "the account id comes from the verified token", short(whoami.error));
+const exported = await rpc(leaver, "export_my_data");
+const exportText = JSON.stringify(exported.data ?? {});
+check(!exported.error && exported.data?.contact?.full_name === "Synthetic Leaver" && exported.data?.deliveries_sent?.length === 1, "the export holds the caller's own contact details and deliveries", short(exported.error));
+check(!/SYNTHETIC rival|SYNTHETIC driver|SYNTHETIC sender/.test(exportText) && !/p256dh|auth_secret/.test(exportText), "the export contains nobody else's names and no push secrets");
+check(!JSON.stringify((await rpc(rival, "export_my_data")).data ?? {}).includes("Synthetic Leaver"), "another account's export never includes this caller's details");
+const clientErase = await rpc(leaver, "erase_account_data", { p_user: whoami.data });
+check(clientErase.error != null, "a business cannot call the erasure function directly", short(clientErase.error));
+const sessions = await leaver.client.auth.listSessions();
+check(!sessions.error && (sessions.data?.sessions ?? []).length >= 1, "the account lists its active sessions", short(sessions.error));
+const anonDelete = await api(null, "/api/account/delete", { method: "POST", body: JSON.stringify({ confirm: "DELETE" }) });
+check(anonDelete.status === 401, "deleting an account needs a signed-in caller", String(anonDelete.status));
+const noConfirm = await api(leaver, "/api/account/delete", { method: "POST", body: JSON.stringify({ confirm: "yes" }) });
+check(noConfirm.status === 400 && noConfirm.body.error === "confirmation_required", "deletion needs the typed word", short(noConfirm.body));
+const stillThere = await rpc(leaver, "my_account_id");
+check(!stillThere.error, "a refused deletion changes nothing");
+const deleted = await api(leaver, "/api/account/delete", { method: "POST", body: JSON.stringify({ confirm: "DELETE" }) });
+check(deleted.status === 200 && deleted.body.ok === true, "a confirmed deletion succeeds", short([deleted.status, deleted.body]));
+const afterDelete = await rpc(leaver, "export_my_data");
+check(!afterDelete.error && afterDelete.data?.contact == null && afterDelete.data?.deliveries_sent?.length === 0 && afterDelete.data?.profile?.business_name === "Closed account", "the personal data is gone (a signed token stays valid until it expires, but finds only the closed-account tombstone)", short(afterDelete.error ?? afterDelete.data));
+const relogin = await createClient(backend, key, { auth: { authMode: "token" } }).auth.signIn.email({ email: `synthetic-leaver-${stamp}@example.com`, password: "correct-horse-battery" });
+check(relogin.error != null, "the deleted account cannot sign in again");
+
 section("API hardening");
 const translate = await api(sender, "/api/translate", { method: "POST", body: JSON.stringify({ text: "Keep upright", target: "es" }) });
 check(translate.status === 200 && typeof translate.body.text === "string", `translate works for a signed-in user (source: ${translate.body.source})`);

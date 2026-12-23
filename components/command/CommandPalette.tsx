@@ -8,6 +8,7 @@ import {
   Calculator,
   ClipboardCheck,
   HeartPulse,
+  ShieldCheck,
   Home,
   Layers,
   LayoutDashboard,
@@ -70,6 +71,7 @@ const NAV = [
   nav("My loops", "/dashboard/loops", Repeat2, ["matches", "handshake", "accept"]),
   nav("Savings ledger", "/dashboard/ledger", PiggyBank, ["money", "history", "earned"]),
   nav("Notifications", "/dashboard/notifications", MailCheck, ["email", "push", "alerts", "browser", "settings"]),
+  nav("Privacy & data", "/dashboard/privacy", ShieldCheck, ["delete", "export", "download", "gdpr", "sessions", "sign out", "account", "erase", "data"]),
   nav("Statements", "/dashboard/statements", Receipt, ["invoice", "fee", "export", "csv", "monthly", "b2b", "pdf"]),
   nav("Sign in", "/account", LogIn, ["login", "register", "account"]),
 ];

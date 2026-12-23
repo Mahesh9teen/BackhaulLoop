@@ -94,6 +94,12 @@ export const PAGE_HELP: readonly PageHelp[] = [
     tips: ["Issued statements cannot be edited, so check the ledger first."],
   },
   {
+    path: "/dashboard/privacy", title: "Privacy & data", needsAccount: true,
+    summary: "Download everything we hold about you, see and end your sign-in sessions, or permanently delete your account.",
+    steps: ["Press Download my data for a JSON copy of your own records.", "Check Where you are signed in and end any session you do not recognise.", "To leave, choose Delete my account and type DELETE."],
+    tips: ["Deletion cannot be undone and is refused while a confirmed loop is in progress; cancel or finish it first.", "Finished deliveries other businesses rely on stay, without your notes or exact addresses, under a closed account."],
+  },
+  {
     path: "/dashboard/notifications", title: "Notifications", needsAccount: true,
     summary: "Choose how you hear about new proposals and delivery milestones: in the app, by email, or by browser push.",
     steps: ["Turn channels on or off.", "Allow browser notifications if you want push alerts."],
@@ -222,6 +228,9 @@ export const FAQ: readonly Faq[] = [
   { id: "email-code", question: "How do I sign in? I have no password.", answer: "Enter your email and we send a 6-digit code. Type it in and you are signed in; the first time, your account is created once the code is confirmed. Codes are single-use and expire, and you can ask for a new one after a minute. Accounts made earlier with a password can still use “Use your password”." },
   { id: "phone-code", question: "Why is my mobile number marked not verified?", answer: "We text a 6-digit code to confirm the number is yours. If texting is not switched on for this deployment, or you skipped the step, the number is saved but stays unverified. Open Fleet DNA and choose Verify my number whenever texting is available. Codes last 10 minutes, allow five wrong tries and can be requested up to five times an hour." },
   { id: "who-sees-contact", question: "Who can see my name, email and mobile number?", answer: "Only you. Other businesses never see them: rivals see zone labels, weights and rounded prices, and a counterparty sees only what a loop needs. Read the terms and privacy notice for what is collected and why." },
+  { id: "delete-account", question: "How do I delete my account, and what happens to my data?", answer: "Open Privacy & data and choose Delete my account, then type DELETE. Your contact details, notifications, templates, ledger, statements and photos are deleted; open requests and trips disappear and proposed loops are cancelled, with the other business told. Finished deliveries other businesses rely on stay without your notes or exact addresses, under a closed account. It is refused while a confirmed loop is in progress, and it cannot be undone." },
+  { id: "export-data", question: "Can I download my data?", answer: "Yes. Privacy & data has a Download my data button that gives you one JSON file with your profile, contact details, trips, deliveries, ledger, statements and notifications. It never includes other businesses' names, numbers, notes or photos." },
+  { id: "sessions", question: "How do I sign out of other devices?", answer: "Privacy & data lists every active sign-in with its device and last activity. End a single session, sign out of all the others, or sign out everywhere." },
   { id: "change-phone", question: "Can I change my mobile number?", answer: "Yes, from Fleet DNA. A new number starts unverified and needs a new code. A number already verified by another account cannot be claimed." },
   { id: "no-matches", question: "Why do I have no matches?", answer: "A delivery matches only if both its pickup and drop-off are inside the driver's detour limit, the drop-off comes after the pickup along the road, the cargo is compatible with the van, and the timing and capacity work. Try a larger detour limit, a wider time window, or check the feasibility planner for the exact rejection reason." },
   { id: "unsafe-cargo", question: "Why was a match blocked for safety?", answer: "Hard cargo rules stop unsafe pairings, for example cargo needing 4 °C in an ambient van, or strong-smelling cargo beside delicate flowers. These cannot be overridden." },

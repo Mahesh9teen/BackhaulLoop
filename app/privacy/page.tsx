@@ -28,8 +28,14 @@ const SECTIONS: ReadonlyArray<{ title: string; body: string[] }> = [
   { title: "Services that handle your data", body: [
     "The app runs on AWS: Amplify (hosting, database, sign-in), Amazon S3 (photos), and, when enabled, Amazon Translate (handling notes), Amazon Bedrock (optional advice) and Amazon SNS (text codes). Emails for sign-in codes are sent by the Amplify backend.",
   ] },
+  { title: "Your rights", body: [
+    "Signed in, open Privacy & data in the app. You can download a copy of your own records as a JSON file, see and end your sign-in sessions, and permanently delete your account.",
+    "Deleting removes your contact details, notifications, templates, ledger, statements and proof photos, and ends your sign-in. Open requests and trips disappear, and proposed loops are cancelled so the other business is told. A loop that is confirmed and in progress blocks deletion until it is finished or cancelled.",
+    "Finished deliveries that another business relies on are kept so their records stay correct. They lose your handling notes, your proof photos and their exact addresses (coordinates are rounded to about a kilometre), and your profile becomes a closed account with no name. The platform fee record for those deliveries is kept as an accounting entry.",
+  ] },
   { title: "Known gaps", body: [
-    "There is no automatic deletion of old data and no self-service account deletion or data export yet. Ask for removal by opening an issue and we will remove it by hand.",
+    "There is no automatic deletion of old data yet; live location points are deleted when a delivery ends, but everything else stays until you delete your account.",
+    "Backups kept by AWS may hold deleted data until they expire. That window is set by the AWS service, not by this app.",
     "This page is a plain-language summary for a prototype, not legal advice. Before real customers use the service it needs a proper review.",
   ] },
 ];
@@ -38,7 +44,7 @@ export default function PrivacyPage() {
   return <main id="main" tabIndex={-1} style={{ maxWidth: 720, margin: "0 auto", padding: "2rem 1rem 4rem" }}>
     <p><Link href="/account">← Back to sign in</Link></p>
     <h1 style={{ marginBottom: 4 }}>Terms and privacy</h1>
-    <p className="small muted">Last updated 23 December 2026</p>
+    <p className="small muted">Last updated 24 December 2026</p>
     <div className="stack-lg">
       {SECTIONS.map((s) => <section key={s.title} className="stack" aria-labelledby={s.title.replace(/\W+/g, "-")}>
         <h2 id={s.title.replace(/\W+/g, "-")} style={{ fontSize: "1.15rem", margin: 0 }}>{s.title}</h2>
