@@ -37,7 +37,7 @@ These are claims in the project brief that turned out to be wrong or incomplete 
 | Criterion (25% each) | Evidence in the repo |
 |---|---|
 | Technical innovation | PostGIS directional corridors + pgvector cargo safety + RLS blind privacy in **one** Postgres; Translate + S3 around it |
-| Craft & execution | Zero-login simulator, graceful fallbacks (API, Translate, S3, no backend), typed code, 89 unit tests + SQL behaviour tests + local-backend smoke test, CI, clean README |
+| Craft & execution | Zero-login simulator, graceful fallbacks (API, Translate, S3, no backend), typed code, 529 unit and component tests, 9 SQL behaviour suites, a real-backend smoke test, CI, clean README |
 | Usefulness & impact | Named target users (micro-bakeries, florists, roasters) and modelled $ / km / CO₂ per seeded loop; customer demand and real impact remain unvalidated ([protocol](VALIDATION.md)) |
 | Creativity & storytelling | Problem-first video script and an article with real "aha" moments |
 
@@ -53,8 +53,16 @@ These are claims in the project brief that turned out to be wrong or incomplete 
 - [ ] `proof/` contains the Agent Toolkit screenshots (skill installed **and** used)
 - [x] Production URL loads in an incognito window with no login
 - [x] Nightly Lambda deployed (`sam deploy`) and a manual `aws lambda invoke` returned a result
-- [ ] Sign-up/sign-in works on the production URL
-- [ ] Posted a return leg + request, matched, accepted both sides, uploaded photos (S3 + CORS working)
+- [x] Sign-in works on the production URL (verified in a real browser on 2026-12-23 with throwaway accounts that were then deleted)
+- [ ] Posted a return leg + request, matched, accepted both sides, uploaded photos (S3 + CORS working). This passes on preview via `scripts/smoke-preview.mjs`; do it once by hand on production before recording the video
 - [ ] `LIVE_URL` repo variable set; keep-alive workflow ran once
 - [ ] Video < 3:00 and public; article ≥ 500 words published with tag `#commercial-potential`
 - [ ] Don't delete or pause the app until winners are announced (week of Feb 22, 2027)
+
+## Steps only you can do (in this order)
+
+1. **Agent Toolkit screenshots (5 min).** Run `pwsh scripts/capture-proof.ps1`, screenshot each section as `proof/01-cli-version.png`, `02-add-skill.png`, `03-agent-uses-skill.png`; run `aws amplifygen3 deploy --env production` and screenshot its `Visit:` line as `04-deploy-output.png`; screenshot the Amplify console's Basic plan as `05-amplify-console-plan.png`. The script redacts account IDs. Commit the PNGs.
+2. **Keep-alive.** GitHub repo, Settings, Secrets and variables, Actions, Variables tab, New repository variable: name `LIVE_URL`, value `https://backhaulloop.amplify.app`. Then Actions, Keep Amplify backend warm, Run workflow once.
+3. **Record the video** (under 3 minutes) following [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md), upload it as public, then set `VIDEO_URL` in [`lib/judges.ts`](../lib/judges.ts) and replace `<video URL>` in [`ARTICLE.md`](ARTICLE.md).
+4. **Publish the article** on Builder Center (paste `ARTICLE.md`, tag `#commercial-potential`), then set `ARTICLE_URL` in `lib/judges.ts`, redeploy production, and submit the project form.
+5. **Optional, unlocks two features.** Translate and SMS return `SubscriptionRequiredException`, which means the AWS account itself is not enabled for them (no IAM change fixes it). In the AWS console check Billing and Cost Management, Payment preferences (a valid payment method) and the account's activation status; if both are fine, open an AWS Support case titled "SubscriptionRequiredException for Amazon Translate and SNS SMS". Once `aws translate translate-text --text ok --source-language-code en --target-language-code es` works, follow the README to give the app role the narrow policy in `docs/runtime-role-policy.template.json` (add `sns:Publish` for texting), set `SMS_ENABLED=true`, and redeploy.

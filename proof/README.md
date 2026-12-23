@@ -28,3 +28,7 @@ Restart your coding agent, then ask it to do real Amplify work in this repo, for
 Redact account IDs and tokens before committing.
 
 A redacted transcript of the real commands (skill install check, `aws amplifygen3` app get/deploy/logs, a failed deploy diagnosed and fixed, and the successful deploy) is in [`agent-toolkit-session-log.md`](agent-toolkit-session-log.md). The PNG screenshots above still need to be captured from your own terminal and console.
+
+## Capturing the screenshots quickly
+
+`pwsh scripts/capture-proof.ps1` runs the read-only commands for screenshots 01 to 03 with account IDs redacted, and tells you what to run for 04 and 05.
