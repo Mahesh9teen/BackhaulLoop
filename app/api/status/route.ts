@@ -3,7 +3,7 @@ import { aiConfigured } from "@/lib/aiServer";
 import { clientKey, createRateLimiter } from "@/lib/rateLimit";
 import { s3Configured } from "@/lib/s3";
 import { buildStatusReport, type StatusReport } from "@/lib/status";
-import { translateHandlingNote } from "@/lib/translate";
+import { probeTranslateService } from "@/lib/translate";
 
 export const dynamic = "force-dynamic";
 
@@ -13,14 +13,13 @@ const REPORT_TTL_MS = 20_000;
 const TRANSLATE_TTL_MS = 10 * 60_000;
 
 let cached: { at: number; report: StatusReport } | null = null;
-let translateProbe: { at: number; ok: boolean } | null = null;
+let translateProbe: { at: number; result: { ok: boolean; reason?: string } } | null = null;
 
 /** One two-character Amazon Translate call per ten minutes per instance, so the status page never becomes a cost. */
 async function probeTranslate() {
-  if (translateProbe && Date.now() - translateProbe.at < TRANSLATE_TTL_MS) return translateProbe.ok;
-  const result = await translateHandlingNote("ok", "es", true);
-  translateProbe = { at: Date.now(), ok: result.source === "amazon-translate" };
-  return translateProbe.ok;
+  if (translateProbe && Date.now() - translateProbe.at < TRANSLATE_TTL_MS) return translateProbe.result;
+  translateProbe = { at: Date.now(), result: await probeTranslateService() };
+  return translateProbe.result;
 }
 
 async function probeDatabase() {

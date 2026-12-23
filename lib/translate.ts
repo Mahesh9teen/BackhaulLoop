@@ -27,3 +27,14 @@ export async function translateHandlingNote(text: string, target: LangCode, allo
   }
   return { text: fallbackTranslate(text, target), source: "fallback" };
 }
+
+/** A two-character real request used only by the status page. Returns the error class name (never its message) when it fails. */
+export async function probeTranslateService(): Promise<{ ok: boolean; reason?: string }> {
+  try {
+    client ??= new TranslateClient({ region: process.env.AWS_REGION ?? process.env.AWS_DEFAULT_REGION ?? "us-east-1" });
+    const out = await client.send(new TranslateTextCommand({ Text: "ok", SourceLanguageCode: "en", TargetLanguageCode: "es" }));
+    return out.TranslatedText ? { ok: true } : { ok: false, reason: "EmptyResponse" };
+  } catch (err) {
+    return { ok: false, reason: (err as Error).name };
+  }
+}

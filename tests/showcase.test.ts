@@ -9,7 +9,7 @@ import { buildStatusReport, overallState, parseStatusReport, type ServiceStatus,
 
 const probes = (over: Partial<StatusProbes> = {}): StatusProbes => ({
   now: () => 1_000, backendConfigured: () => true, probeDatabase: async () => ({ ok: true, status: "ok" }), storageConfigured: () => true,
-  probeTranslate: async () => true, aiConfigured: () => true, ...over,
+  probeTranslate: async () => ({ ok: true }), aiConfigured: () => true, ...over,
 });
 const byId = (r: Awaited<ReturnType<typeof buildStatusReport>>, id: string) => r.services.find((s) => s.id === id)!;
 
@@ -41,11 +41,20 @@ describe("status report", () => {
   });
 
   it("calls a Translate outage a fallback, not a failure, and keeps the app operational", async () => {
-    const noCloud = await buildStatusReport(probes({ probeTranslate: async () => false }));
+    const noCloud = await buildStatusReport(probes({ probeTranslate: async () => ({ ok: false }) }));
     expect(byId(noCloud, "translation")).toMatchObject({ state: "fallback" });
+    expect(byId(noCloud, "translation").detail).not.toContain("(");
     expect(noCloud.overall).toBe("operational");
     const threw = await buildStatusReport(probes({ probeTranslate: async () => { throw new Error("denied"); } }));
     expect(byId(threw, "translation").state).toBe("fallback");
+  });
+
+  it("names the error class when Translate fails, but never echoes anything that is not a plain class name", async () => {
+    const denied = await buildStatusReport(probes({ probeTranslate: async () => ({ ok: false, reason: "AccessDeniedException" }) }));
+    expect(byId(denied, "translation").detail).toContain("(AccessDeniedException)");
+    const unsafe = await buildStatusReport(probes({ probeTranslate: async () => ({ ok: false, reason: "User arn:aws:iam::1:role/x is not authorized" }) }));
+    expect(byId(unsafe, "translation").detail).not.toContain("arn:aws");
+    expect(byId(unsafe, "translation").detail).not.toContain("(");
   });
 
   it("handles a build with no backend, no bucket and no model without claiming anything works", async () => {
@@ -79,16 +88,18 @@ describe("status route", () => {
     vi.doMock("@/lib/backend", () => ({ backendConfigured: () => false }));
     vi.doMock("@/lib/s3", () => ({ s3Configured: () => false }));
     vi.doMock("@/lib/aiServer", () => ({ aiConfigured: () => false }));
-    const translate = vi.fn(async () => ({ text: "Está bien", source: "fallback" as const }));
-    vi.doMock("@/lib/translate", () => ({ translateHandlingNote: translate }));
+    const probe = vi.fn(async () => ({ ok: false, reason: "AccessDeniedException" }));
+    vi.doMock("@/lib/translate", () => ({ probeTranslateService: probe }));
     const { GET } = await import("../app/api/status/route");
     const request = () => new Request("http://x/api/status", { headers: { "x-forwarded-for": "9.9.9.9" } });
     const first = await GET(request());
     expect(first.headers.get("cache-control")).toBe("no-store");
     const body = await first.json();
-    expect(body.services.find((s: { id: string }) => s.id === "translation").state).toBe("fallback");
+    const translation = body.services.find((s: { id: string }) => s.id === "translation");
+    expect(translation.state).toBe("fallback");
+    expect(translation.detail).toContain("AccessDeniedException");
     await GET(request());
-    expect(translate).toHaveBeenCalledTimes(1);
+    expect(probe).toHaveBeenCalledTimes(1);
     let limited = 0;
     for (let i = 0; i < 40; i++) if ((await GET(request())).status === 429) limited++;
     expect(limited).toBeGreaterThan(0);

@@ -1,0 +1,30 @@
+{
+  "_comment": "Least-privilege runtime role policy for ONE BackhaulLoop environment. Replace the <PLACEHOLDERS>. Use it only after Amazon Translate is enabled for the account (see README, Deploy step 2); it is the narrow alternative to --role-permissions-mode full on the default PowerUserAccess role.",
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "PhotoBucketObjects",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+      "Resource": "arn:aws:s3:::<PHOTO_BUCKET>/*"
+    },
+    {
+      "Sid": "PhotoBucketList",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::<PHOTO_BUCKET>"
+    },
+    {
+      "Sid": "ConnectToOwnBackendBranch",
+      "Effect": "Allow",
+      "Action": "amplifygen3:Connect",
+      "Resource": "arn:aws:amplifygen3:<REGION>:<ACCOUNT_ID>:app/backhaulloop/environment/<ENV>/branch/<BRANCH>"
+    },
+    {
+      "Sid": "TranslateHandlingNotes",
+      "Effect": "Allow",
+      "Action": "translate:TranslateText",
+      "Resource": "*"
+    }
+  ]
+}

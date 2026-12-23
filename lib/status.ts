@@ -43,8 +43,8 @@ export interface StatusProbes {
   backendConfigured: () => boolean;
   probeDatabase: () => Promise<{ ok: boolean; status: string }>;
   storageConfigured: () => boolean;
-  /** true = Amazon Translate answered; false = it did not and the offline phrasebook is covering. */
-  probeTranslate: () => Promise<boolean>;
+  /** ok = Amazon Translate answered; otherwise the offline phrasebook is covering, with the error class when known. */
+  probeTranslate: () => Promise<{ ok: boolean; reason?: string }>;
   aiConfigured: () => boolean;
 }
 
@@ -75,16 +75,18 @@ export async function buildStatusReport(probes: StatusProbes): Promise<StatusRep
       detail: "No bucket is configured, so photo upload is unavailable. Everything else works." });
 
   const started = probes.now();
+  const unanswered = (reason: string | undefined, latencyMs: number | null): ServiceStatus => ({
+    id: "translation", label: "Handling-note translation (Amazon Translate)", state: "fallback", check: "live", latencyMs,
+    detail: `Amazon Translate did not answer${reason && /^[A-Za-z0-9]{1,60}$/.test(reason) ? ` (${reason})` : ""}, so drivers get the built-in phrasebook. Nothing breaks.`,
+  });
   try {
     const cloud = await probes.probeTranslate();
-    services.push(cloud
+    services.push(cloud.ok
       ? { id: "translation", label: "Handling-note translation (Amazon Translate)", state: "operational", check: "live", latencyMs: elapsed(started, probes.now),
         detail: "Amazon Translate answered a test request." }
-      : { id: "translation", label: "Handling-note translation (Amazon Translate)", state: "fallback", check: "live", latencyMs: elapsed(started, probes.now),
-        detail: "Amazon Translate did not answer, so drivers get the built-in phrasebook. Nothing breaks." });
+      : unanswered(cloud.reason, elapsed(started, probes.now)));
   } catch {
-    services.push({ id: "translation", label: "Handling-note translation (Amazon Translate)", state: "fallback", check: "live", latencyMs: null,
-      detail: "Amazon Translate did not answer, so drivers get the built-in phrasebook. Nothing breaks." });
+    services.push(unanswered(undefined, null));
   }
 
   services.push(probes.aiConfigured()

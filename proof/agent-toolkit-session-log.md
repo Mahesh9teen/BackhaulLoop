@@ -88,6 +88,22 @@ Post-deploy checks:
 > GET https://backhaulloop.amplify.app/  (production) -> 200, /api/health {"ok":true,"backend":"up"}
 ```
 
+## 6. Production photo bucket and Translate diagnosis (2026-12-23)
+
+The Reliability page (`/api/status`) showed production had no photo bucket and Translate on its fallback.
+
+```
+> aws s3api create-bucket --bucket backhaulloop-production-photos-<suffix> --object-ownership BucketOwnerEnforced
+> aws s3api put-public-access-block ... all four settings true      (verified)
+> aws s3api put-bucket-encryption ... AES256                         (verified)
+> aws s3api put-bucket-cors ... AllowedOrigins ["https://backhaulloop.amplify.app"], PUT only   (verified)
+> aws amplifygen3 integration connect s3 --name backhaulloop-production-photos --id <bucket> --env production
+OK Connected to production
+> aws amplifygen3 deploy --env production      -> /api/status: storage operational; CSP now lists the bucket
+```
+
+Translate stays on its fallback. The status page reports the exact error class, `SubscriptionRequiredException`, and a direct `aws translate translate-text` from the account's own credentials returns the same error, so it is an account-level service enablement issue, not app permissions. A least-privilege custom role was built, checked with `aws iam simulate-principal-policy` (including that it cannot connect to the other environment's backend), tried on preview and then reverted, because it cannot help until the account is enabled. The policy is kept as [`docs/runtime-role-policy.template.json`](../docs/runtime-role-policy.template.json).
+
 ## Still needs a human (`05-amplify-console-plan.png`)
 
 Screenshot the Amplify console showing the **Basic** plan, and screenshot the terminals for steps 1–4 above.
