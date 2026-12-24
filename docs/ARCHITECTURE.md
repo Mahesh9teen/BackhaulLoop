@@ -13,6 +13,7 @@
 | `network_impact` | monthly neighbourhood totals, no identifiers | everyone, once ≥ 3 businesses contributed |
 | `account_contacts` | registration details: full name, business name, mobile number (E.164) and whether it is verified, role, business type, city, consent time | **owner only**; written only by `save_contact()`; `phone_verified_at` only by `verify_phone_otp()`; a verified number belongs to one account |
 | `private.phone_otps` / `phone_otp_sends` | one pending salted-hash code per account (10 min, 5 tries) and the send log used for rate limits | nobody (no client grants) |
+| `private.account_emails` | a log of welcome and sign-in notices sent per account, used to send the welcome once and throttle notices; removed on account erasure | server role only |
 | `export_my_data()` / `erase_account_data()` | functions, not tables: a JSON export of the caller's own rows, and a server-only erasure that anonymises what other businesses depend on (profile tombstone, notes removed, coordinates rounded) | export: the caller; erase: `service_role` only |
 
 `vector(8)` layout: `[chill, upright, allergen_free, odor_barrier, emits_odor, absorbs_odor, no_stacking, time_critical]`.
@@ -61,6 +62,7 @@ Rivals and signed-out visitors can only call `request_board()` (zone labels) or 
 | `GET /api/health` | none | queries the database; used by the keep-alive workflow |
 | `POST /api/phone/send` | Bearer JWT | texts a 6-digit code to the caller's own saved number (never a number from the request, never returns the code). Reads the target under the caller's identity (`phone_otp_target`), stores the salted hash with the server role (`issue_phone_otp`, service_role only), then publishes via SNS. 503 `sms_unavailable` unless `SMS_ENABLED=true`; 10/min per IP plus per-account limits in the database |
 | `POST /api/account/delete` | Bearer JWT + typed `DELETE` | permanently deletes the caller's own account: `erase_account_data(user)` (server role only; refuses while a loop is confirmed), then the returned S3 photo keys, then the sign-in record. The id comes from `my_account_id()`, never the body |
+| `POST /api/account/email` | Bearer JWT | emails the caller a welcome or a sign-in notice at the verified address in their own token (Amazon SES; off until `AUTH_MAIL_FROM` is set). The database function `claim_account_email` allows the welcome once and throttles notices |
 | `GET /api/status` | none | read-only service status for the Reliability page: a live database query and one two-character Amazon Translate call (cached 10 minutes), plus configuration checks for S3 and Bedrock and the nightly schedule. Exposes no secret, URL or id; 30/min per IP, report cached 20 s |
 
 `record_handoff()` validates the S3 key format (`handoffs/<request-id>/(pickup|delivery)-<id>.<ext>`) so a client can't register an arbitrary object. Presigned PUT URLs sign `Content-Length` and `Content-Type`, so S3 rejects a body of a different size or type; object metadata is still re-checked before attestation. Add a bucket lifecycle rule for abandoned uploads.

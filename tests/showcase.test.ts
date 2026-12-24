@@ -9,7 +9,7 @@ import { buildStatusReport, overallState, parseStatusReport, type ServiceStatus,
 
 const probes = (over: Partial<StatusProbes> = {}): StatusProbes => ({
   now: () => 1_000, backendConfigured: () => true, probeDatabase: async () => ({ ok: true, status: "ok" }), storageConfigured: () => true,
-  probeTranslate: async () => ({ ok: true }), aiConfigured: () => true, smsConfigured: () => false, ...over,
+  probeTranslate: async () => ({ ok: true }), aiConfigured: () => true, smsConfigured: () => false, mailConfigured: () => false, ...over,
 });
 const byId = (r: Awaited<ReturnType<typeof buildStatusReport>>, id: string) => r.services.find((s) => s.id === id)!;
 
@@ -17,7 +17,7 @@ describe("status report", () => {
   it("reports every service working when everything answers, and says how each was established", async () => {
     const report = await buildStatusReport(probes());
     expect(report.overall).toBe("operational");
-    expect(report.services.map((s) => s.id)).toEqual(["database", "storage", "translation", "ai", "sms", "nightly"]);
+    expect(report.services.map((s) => s.id)).toEqual(["database", "storage", "translation", "ai", "sms", "email", "nightly"]);
     expect(byId(report, "database")).toMatchObject({ state: "operational", check: "live" });
     expect(byId(report, "storage").check).toBe("config");
     expect(byId(report, "nightly").check).toBe("schedule");
@@ -31,6 +31,9 @@ describe("status report", () => {
     expect(off.overall).toBe("operational");
     const on = await buildStatusReport(probes({ smsConfigured: () => true }));
     expect(byId(on, "sms").state).toBe("operational");
+    expect(byId(off, "email")).toMatchObject({ state: "fallback", check: "config" });
+    expect(byId(off, "email").detail).toContain("not sent");
+    expect(byId(await buildStatusReport(probes({ mailConfigured: () => true })), "email").state).toBe("operational");
   });
 
   it("times the live checks with the injected clock", async () => {
@@ -98,6 +101,7 @@ describe("status route", () => {
     vi.doMock("@/lib/s3", () => ({ s3Configured: () => false }));
     vi.doMock("@/lib/aiServer", () => ({ aiConfigured: () => false }));
     vi.doMock("@/lib/sms", () => ({ smsEnabled: () => false }));
+    vi.doMock("@/lib/mail", () => ({ authMailEnabled: () => false }));
     const probe = vi.fn(async () => ({ ok: false, reason: "AccessDeniedException" }));
     vi.doMock("@/lib/translate", () => ({ probeTranslateService: probe }));
     const { GET } = await import("../app/api/status/route");
@@ -113,7 +117,7 @@ describe("status route", () => {
     let limited = 0;
     for (let i = 0; i < 40; i++) if ((await GET(request())).status === 429) limited++;
     expect(limited).toBeGreaterThan(0);
-    vi.doUnmock("@/lib/backend"); vi.doUnmock("@/lib/s3"); vi.doUnmock("@/lib/aiServer"); vi.doUnmock("@/lib/sms"); vi.doUnmock("@/lib/translate");
+    vi.doUnmock("@/lib/backend"); vi.doUnmock("@/lib/s3"); vi.doUnmock("@/lib/aiServer"); vi.doUnmock("@/lib/sms"); vi.doUnmock("@/lib/mail"); vi.doUnmock("@/lib/translate");
   });
 
   it("never exposes a secret, key or URL in the report", async () => {

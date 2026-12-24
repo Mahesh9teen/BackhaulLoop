@@ -18,3 +18,13 @@ grant usage on schema auth to anon, authenticated;
 grant execute on function auth.uid() to anon, authenticated;
 
 grant usage on schema public to anon, authenticated, service_role;
+
+-- auth.email() / auth.jwt(): the claims the real backend exposes, read from per-test settings (request.jwt.claim.email, ...email_verified).
+create or replace function auth.email() returns text language sql stable as
+$$ select nullif(current_setting('request.jwt.claim.email', true), '') $$;
+create or replace function auth.jwt() returns jsonb language sql stable as
+$$ select jsonb_strip_nulls(jsonb_build_object(
+     'sub', nullif(current_setting('request.jwt.claim.sub', true), ''),
+     'email', nullif(current_setting('request.jwt.claim.email', true), ''),
+     'email_verified', nullif(current_setting('request.jwt.claim.email_verified', true), '')::boolean)) $$;
+grant execute on function auth.email(), auth.jwt() to anon, authenticated;

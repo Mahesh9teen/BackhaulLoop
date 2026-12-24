@@ -7,7 +7,7 @@ import { ContactCard, ContactNudge } from "@/components/account/ContactCard";
 import { PhoneVerify } from "@/components/account/PhoneVerify";
 
 const mocks = vi.hoisted(() => ({
-  sendOtp: vi.fn(), signInOtp: vi.fn(), signInEmail: vi.fn(), contactRow: vi.fn(), rpc: vi.fn(), toast: vi.fn(), bump: vi.fn(),
+  sendMail: vi.fn(), sendOtp: vi.fn(), signInOtp: vi.fn(), signInEmail: vi.fn(), contactRow: vi.fn(), rpc: vi.fn(), toast: vi.fn(), bump: vi.fn(),
   account: { user: { id: "u1", email: "me@bakery.com" } as { id: string; email: string } | null, contact: null as null | Record<string, unknown>, ready: true, configured: true },
 }));
 vi.mock("@/lib/backend", () => ({
@@ -18,6 +18,7 @@ vi.mock("@/lib/backend", () => ({
   }),
 }));
 vi.mock("@/lib/session", () => ({ accessToken: async () => "aaa.bbb.ccc" }));
+vi.mock("@/lib/accountMail", () => ({ sendAccountEmail: mocks.sendMail }));
 vi.mock("@/components/ui/Toast", () => ({ useToast: () => ({ toast: mocks.toast }) }));
 vi.mock("@/components/shell/AccountProvider", () => ({ useAccount: () => ({ ...mocks.account, bump: mocks.bump }) }));
 
@@ -41,7 +42,7 @@ const row = (over: Record<string, unknown> = {}) => ({ full_name: "Alice Baker",
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  for (const m of [mocks.sendOtp, mocks.signInOtp, mocks.signInEmail, mocks.contactRow, mocks.rpc, mocks.toast, mocks.bump]) m.mockReset();
+  for (const m of [mocks.sendMail, mocks.sendOtp, mocks.signInOtp, mocks.signInEmail, mocks.contactRow, mocks.rpc, mocks.toast, mocks.bump]) m.mockReset();
   mocks.sendOtp.mockResolvedValue({ data: {}, error: null });
   mocks.signInOtp.mockResolvedValue({ data: { session: {} }, error: null });
   mocks.signInEmail.mockResolvedValue({ data: { session: {} }, error: null });
@@ -95,6 +96,7 @@ describe("sign-up and sign-in by emailed code", () => {
     await fillDetails();
     await submit(q('form[aria-label="Your details"]'));
     expect(mocks.rpc).toHaveBeenCalledWith("save_contact", { p_full_name: "Alice Baker", p_business_name: "Hearth Bakery", p_phone: "+15035550100", p_work_role: "both", p_business_type: "bakery", p_city: "Portland", p_terms: true });
+    expect(mocks.sendMail.mock.calls).toEqual([["welcome"]]);
     expect(text()).toContain("Confirm your mobile number");
     expect(text()).toContain("Step 3 of 3");
     expect(text()).toContain("+•• ••• ••• 0100");
@@ -111,6 +113,16 @@ describe("sign-up and sign-in by emailed code", () => {
     const onDone = await toDetailsStep();
     expect(onDone).toHaveBeenCalledTimes(1);
     expect(text()).not.toContain("Tell us about your business");
+    expect(mocks.sendMail.mock.calls).toEqual([["signin"]]);
+  });
+
+  it("sends no sign-in notice until the details are saved, and none when saving fails", async () => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { message: "terms_required" } });
+    await toDetailsStep();
+    expect(mocks.sendMail).not.toHaveBeenCalled();
+    await fillDetails();
+    await submit(q('form[aria-label="Your details"]'));
+    expect(mocks.sendMail).not.toHaveBeenCalled();
   });
 
   it("sends an account with no saved details to the details step, even after a password sign-in", async () => {

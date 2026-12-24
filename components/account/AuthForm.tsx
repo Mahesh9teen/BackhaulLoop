@@ -2,6 +2,7 @@
 
 import { KeyRound, Lock, Mail, ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { sendAccountEmail } from "@/lib/accountMail";
 import { backend } from "@/lib/backend";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
@@ -63,7 +64,7 @@ export function AuthForm({ onDone, bare = false }: { onDone: () => void | Promis
   const afterSignedIn = useCallback(async (address: string) => {
     const result = await backend().from("account_contacts").select(CONTACT_COLUMNS).maybeSingle();
     if (result.error) throw result.error;
-    if (parseContact(result.data)) { await finish("Welcome back", address); return; }
+    if (parseContact(result.data)) { sendAccountEmail("signin"); await finish("Welcome back", address); return; }
     setStep("details");
   }, [finish]);
 

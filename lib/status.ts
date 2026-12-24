@@ -1,7 +1,7 @@
 export type ServiceState = "operational" | "fallback" | "down" | "not_configured";
 /** How the state was established: a live request now, a configuration check, or a fixed schedule the app cannot observe. */
 export type CheckKind = "live" | "config" | "schedule";
-export type ServiceId = "database" | "storage" | "translation" | "ai" | "sms" | "nightly";
+export type ServiceId = "database" | "storage" | "translation" | "ai" | "sms" | "email" | "nightly";
 
 export interface ServiceStatus {
   id: ServiceId;
@@ -47,6 +47,7 @@ export interface StatusProbes {
   probeTranslate: () => Promise<{ ok: boolean; reason?: string }>;
   aiConfigured: () => boolean;
   smsConfigured: () => boolean;
+  mailConfigured: () => boolean;
 }
 
 const elapsed = (start: number, now: () => number) => Math.max(0, Math.round(now() - start));
@@ -102,6 +103,12 @@ export async function buildStatusReport(probes: StatusProbes): Promise<StatusRep
     : { id: "sms", label: "Mobile-number codes (Amazon SNS)", state: "fallback", check: "config", latencyMs: null,
       detail: "Text-message codes are not switched on, so numbers are saved but stay unverified. Email codes are unaffected." });
 
+  services.push(probes.mailConfigured()
+    ? { id: "email", label: "Welcome and sign-in emails (Amazon SES)", state: "operational", check: "config", latencyMs: null,
+      detail: "A sender address is configured. Delivery depends on the sender and recipient being allowed by SES (a new account can only reach verified addresses)." }
+    : { id: "email", label: "Welcome and sign-in emails (Amazon SES)", state: "fallback", check: "config", latencyMs: null,
+      detail: "No verified sender is configured, so welcome and sign-in notice emails are not sent. Sign-in code emails come from the Amplify backend and are unaffected." });
+
   services.push({ id: "nightly", label: "Overnight re-match and rollups (AWS Lambda)", state: "operational", check: "schedule", latencyMs: null,
     detail: "Scheduled for 02:00 UTC by EventBridge. This page cannot read its run history; it is invoked and logged in CloudWatch." });
 
@@ -110,7 +117,7 @@ export async function buildStatusReport(probes: StatusProbes): Promise<StatusRep
 
 const STATES: readonly ServiceState[] = ["operational", "fallback", "down", "not_configured"];
 const CHECKS: readonly CheckKind[] = ["live", "config", "schedule"];
-const IDS: readonly ServiceId[] = ["database", "storage", "translation", "ai", "sms", "nightly"];
+const IDS: readonly ServiceId[] = ["database", "storage", "translation", "ai", "sms", "email", "nightly"];
 const record = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 export function parseStatusReport(value: unknown): StatusReport {

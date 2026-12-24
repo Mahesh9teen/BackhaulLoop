@@ -307,6 +307,17 @@ check(!emailCode.error, "the backend accepts an emailed-code request (plugin ena
 const privacyPage = await fetch(`${app}/privacy`);
 check(privacyPage.status === 200, "the terms and privacy page is public");
 
+section("Welcome and sign-in emails");
+const identity = await rpc(sender, "my_account_identity");
+check(!identity.error && typeof identity.data?.email === "string" && identity.data.email.startsWith("synthetic-sender-") && identity.data.email_verified === false, "the identity carries the token's address, and a password sign-up is not verified", short(identity.error ?? identity.data));
+check((await rpc(sender, "claim_account_email", { p_user: identity.data?.id, p_kind: "welcome" })).error != null, "a business cannot claim an email itself");
+check((await api(null, "/api/account/email", { method: "POST", body: JSON.stringify({ kind: "welcome" }) })).status === 401, "the email route needs a signed-in caller");
+check((await api(sender, "/api/account/email", { method: "POST", body: JSON.stringify({ kind: "newsletter" }) })).status === 400, "unknown email kinds are refused");
+const mailRoute = await api(sender, "/api/account/email", { method: "POST", body: JSON.stringify({ kind: "welcome" }) });
+check([503, 200].includes(mailRoute.status) && (mailRoute.status === 503 ? mailRoute.body.error === "email_unavailable" : mailRoute.body.sent === false), "an unverified address is never mailed (503 email_unavailable while no sender is configured)", short([mailRoute.status, mailRoute.body]));
+const mailStatus = await api(null, "/api/status");
+check(mailStatus.body.services?.some((s) => s.id === "email"), "the status page reports the email service", short(mailStatus.body.services?.map((s) => s.id)));
+
 section("Data export, sessions and account deletion");
 const leaver = await user("leaver", "leaver");
 await rpc(leaver, "save_contact", { p_full_name: "Synthetic Leaver", p_business_name: "SYNTHETIC leaver", p_phone: "+1 303 555 0111", p_work_role: "both", p_business_type: "bakery", p_city: "Denver", p_terms: true });

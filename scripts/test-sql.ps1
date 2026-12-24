@@ -29,7 +29,7 @@ try {
     $code = $LASTEXITCODE
     $ErrorActionPreference = $prev
     if ($code -ne 0) { $out | Where-Object { "$_" -match 'ERROR|FAILED|DETAIL|CONTEXT|LINE [0-9]+:|^\s*\^' } | ForEach-Object { Write-Host $_ }; throw "Failed: $file" }
-    if ("$out" -match '(ALL (OPS |FEE |CHANNEL |AI |MILESTONE |CONTACT |ERASURE )?SQL TESTS PASSED)') { Write-Host "  $($Matches[1])" }
+    if ("$out" -match '(ALL (OPS |FEE |CHANNEL |AI |MILESTONE |CONTACT |ERASURE |EMAIL )?SQL TESTS PASSED)') { Write-Host "  $($Matches[1])" }
   }
 
   Run-Sql (Join-Path $root "tests/sql/00_amplify_shim.sql")
@@ -42,6 +42,7 @@ try {
   Run-Sql (Join-Path $root "tests/sql/delivery_milestones.test.sql")
   Run-Sql (Join-Path $root "tests/sql/account_contacts_otp.test.sql")
   Run-Sql (Join-Path $root "tests/sql/account_erasure_export.test.sql")
+  Run-Sql (Join-Path $root "tests/sql/account_emails.test.sql")
   Run-Sql (Join-Path $root "tests/sql/booking_races.sql")
   & (Join-Path $PSScriptRoot "test-booking-races.ps1") -Container $name
 } finally {

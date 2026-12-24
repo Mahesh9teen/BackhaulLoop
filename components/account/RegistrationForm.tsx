@@ -4,6 +4,7 @@ import { Building2, MapPin, Phone, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
+import { sendAccountEmail } from "@/lib/accountMail";
 import { backend } from "@/lib/backend";
 import { BUSINESS_TYPES, WORK_ROLES, validateRegistration, type Contact, type RegistrationErrors } from "@/lib/registration";
 import { errMessage } from "./errors";
@@ -45,6 +46,7 @@ export function RegistrationForm({ contact, submitLabel = "Save and continue", o
     try {
       const result = await backend().rpc("save_contact", { p_full_name: v.fullName, p_business_name: v.businessName, p_phone: v.phone, p_work_role: v.workRole, p_business_type: v.businessType, p_city: v.city, p_terms: needsTerms ? v.terms : false });
       if (result.error) throw result.error;
+      if (contact === null) sendAccountEmail("welcome");
       const data = result.data as { phone_verified?: boolean } | null;
       await onSaved({ phoneVerified: data?.phone_verified === true, phoneChanged: contact === null || contact.phoneE164 !== v.phone, phoneE164: v.phone });
     } catch (err) {
