@@ -6,11 +6,13 @@ import type { ReactNode } from "react";
 import { AuthForm } from "@/components/account/AuthForm";
 import { EmptyState, Skeleton } from "@/components/ui/primitives";
 import { ButtonLink } from "@/components/ui/Button";
+import { useI18n } from "@/lib/useI18n";
 import { useAccount } from "./AccountProvider";
 
 /** Gates the account pages. The simulator and overview stay public (zero-login). */
 export function RequireAuth({ children, needsProfile = true }: { children: ReactNode; needsProfile?: boolean }) {
   const { configured, ready, user, profile, error, refresh } = useAccount();
+  const { t } = useI18n();
 
   if (!configured) {
     return (
@@ -37,8 +39,8 @@ export function RequireAuth({ children, needsProfile = true }: { children: React
       <div className="stack">
         <div className="note-box small" role="status" data-testid="signed-out-note">
           {error
-            ? <>We couldn&apos;t check your sign-in ({error}). <button type="button" className="btn small" onClick={() => void refresh()}>Try again</button></>
-            : <>You are not signed in on this browser. Your sign-in is kept per web address, so signing in on another address (such as a preview link) or in a private window does not carry over. Sign in below to continue.</>}
+            ? <>We couldn&apos;t check your sign-in ({error}). <button type="button" className="btn small" onClick={() => void refresh()}>{t("Try again")}</button></>
+            : <>{t("You are not signed in on this browser. Your sign-in is kept per web address, so signing in on another address (such as a preview link) or in a private window does not carry over. Sign in below to continue.")}</>}
         </div>
       <div className="grid-2" style={{ alignItems: "start" }}>
         <AuthForm onDone={refresh} />

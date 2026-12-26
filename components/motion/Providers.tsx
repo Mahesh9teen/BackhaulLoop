@@ -6,6 +6,7 @@ import { CommandPalette } from "@/components/command/CommandPalette";
 import { CommandProvider } from "@/components/command/CommandProvider";
 import { ToastProvider } from "@/components/ui/Toast";
 import { useStoredState } from "@/lib/useStoredState";
+import { useLocale } from "@/lib/useI18n";
 import { RouteProgress } from "./RouteProgress";
 import { ServiceWorkerRegister } from "./ServiceWorkerRegister";
 
@@ -15,6 +16,15 @@ function ThemeSync() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme === "dark" ? "dark" : "light";
   }, [theme]);
+  return null;
+}
+
+/** Keeps <html lang> in step with the chosen language, for screen readers and translation tools. */
+function LocaleSync() {
+  const [locale] = useLocale();
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
   return null;
 }
 
@@ -41,6 +51,7 @@ export function Providers({ children }: { children: ReactNode }) {
       <ToastProvider>
         <CommandProvider>
           <ThemeSync />
+          <LocaleSync />
           <Spotlight />
           <RouteProgress />
           <ServiceWorkerRegister />

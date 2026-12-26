@@ -3,6 +3,7 @@
 import { KeyRound, Lock, Mail, ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { sendAccountEmail } from "@/lib/accountMail";
+import { useI18n } from "@/lib/useI18n";
 import { backend } from "@/lib/backend";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
@@ -32,6 +33,7 @@ export function codeErrorMessage(err: unknown): string {
  */
 export function AuthForm({ onDone, bare = false }: { onDone: () => void | Promise<void>; bare?: boolean }) {
   const { toast } = useToast();
+  const { t } = useI18n();
   const [step, setStep] = useState<Step>("email");
   const [usePassword, setUsePassword] = useState(false);
   const [email, setEmail] = useState("");
@@ -64,9 +66,9 @@ export function AuthForm({ onDone, bare = false }: { onDone: () => void | Promis
   const afterSignedIn = useCallback(async (address: string) => {
     const result = await backend().from("account_contacts").select(CONTACT_COLUMNS).maybeSingle();
     if (result.error) throw result.error;
-    if (parseContact(result.data)) { sendAccountEmail("signin"); await finish("Welcome back", address); return; }
+    if (parseContact(result.data)) { sendAccountEmail("signin"); await finish(t("Welcome back"), address); return; }
     setStep("details");
-  }, [finish]);
+  }, [finish, t]);
 
   const startCodeStep = () => { setCode(""); setResendStartedMs(Date.now()); setNow(Date.now()); setStep("code"); };
 
@@ -119,10 +121,10 @@ export function AuthForm({ onDone, bare = false }: { onDone: () => void | Promis
   }
 
   const titles: Record<Step, { h: string; p: string }> = {
-    email: { h: usePassword ? "Sign in with your password" : "Sign in or create your account", p: usePassword ? "For accounts created with a password." : "We email you a 6-digit code. No password to remember." },
-    code: { h: "Check your email", p: `We sent a ${OTP_LENGTH}-digit code to ${email}. It can take a minute.` },
-    details: { h: "Tell us about your business", p: "Step 2 of 3 · Your email is verified." },
-    phone: { h: "Confirm your mobile number", p: "Step 3 of 3 · We text a code to be sure it's yours." },
+    email: { h: usePassword ? t("Sign in with your password") : t("Sign in or create your account"), p: usePassword ? t("For accounts created with a password.") : t("We email you a 6-digit code. No password to remember.") },
+    code: { h: t("Check your email"), p: t("We sent a {n}-digit code to {email}. It can take a minute.", { n: OTP_LENGTH, email }) },
+    details: { h: t("Tell us about your business"), p: t("Step 2 of 3 · Your email is verified.") },
+    phone: { h: t("Confirm your mobile number"), p: t("Step 3 of 3 · We text a code to be sure it's yours.") },
   };
 
   return (
@@ -135,42 +137,42 @@ export function AuthForm({ onDone, bare = false }: { onDone: () => void | Promis
 
       {step === "email" && <form className="stack" onSubmit={submitEmail} aria-label={usePassword ? "Sign in with password" : "Sign in with an emailed code"}>
         <div className="field" style={{ marginBottom: 0 }}>
-          <label htmlFor="email">Email</label>
+          <label htmlFor="email">{t("Email")}</label>
           <div className="input-icon"><Mail size={16} /><input id="email" name="email" type="email" autoComplete="email" placeholder="you@bakery.com" defaultValue={email} data-step-focus required /></div>
         </div>
         {usePassword && <div className="field" style={{ marginBottom: 0 }}>
-          <label htmlFor="password">Password</label>
+          <label htmlFor="password">{t("Password")}</label>
           <div className="input-icon"><Lock size={16} /><input id="password" name="password" type="password" autoComplete="current-password" minLength={8} required /></div>
         </div>}
-        <Button variant="primary" size="lg" block loading={busy}>{busy ? "Please wait…" : usePassword ? "Sign in" : "Email me a code"}</Button>
+        <Button variant="primary" size="lg" block loading={busy}>{busy ? t("Please wait…") : usePassword ? t("Sign in") : t("Email me a code")}</Button>
         <p className="small muted" style={{ margin: 0, textAlign: "center" }}>
-          {usePassword ? "Prefer a code?" : "Have an older account with a password?"}{" "}
+          {usePassword ? t("Prefer a code?") : t("Have an older account with a password?")}{" "}
           <button type="button" onClick={() => { setUsePassword(!usePassword); setError(null); }} style={{ background: "none", border: 0, color: "var(--brand)", font: "inherit", fontWeight: 600, cursor: "pointer", padding: 0 }}>
-            {usePassword ? "Email me a code" : "Use your password"}
+            {usePassword ? t("Email me a code") : t("Use your password")}
           </button>
         </p>
-        {!usePassword && <p className="xs faint" style={{ margin: 0, textAlign: "center" }}>New here? Enter your email: we create your account once you confirm it.</p>}
+        {!usePassword && <p className="xs faint" style={{ margin: 0, textAlign: "center" }}>{t("New here? Enter your email: we create your account once you confirm it.")}</p>}
       </form>}
 
       {step === "code" && <form className="stack" onSubmit={submitCode} noValidate aria-label="Enter your emailed code">
         <div className="field" style={{ marginBottom: 0 }}>
-          <label htmlFor="email-code">6-digit code</label>
+          <label htmlFor="email-code">{t("6-digit code")}</label>
           <div className="input-icon"><KeyRound size={16} /><input id="email-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*" maxLength={OTP_LENGTH + 2} value={code} data-step-focus
             onChange={(e) => setCode(sanitizeCode(e.target.value))} placeholder="123456" style={{ letterSpacing: "0.3em", fontSize: "1.2rem" }} /></div>
         </div>
-        <Button variant="primary" size="lg" block loading={busy} disabled={!isCompleteCode(code)}>{busy ? "Checking…" : "Verify and continue"}</Button>
+        <Button variant="primary" size="lg" block loading={busy} disabled={!isCompleteCode(code)}>{busy ? t("Checking…") : t("Verify and continue")}</Button>
         <div className="row-between">
-          <button type="button" className="btn ghost small" onClick={() => { setStep("email"); setError(null); }}>Use a different email</button>
-          <button type="button" className="btn ghost small" disabled={left > 0 || busy} onClick={() => void resendCode()}>{left > 0 ? `Resend in ${left}s` : "Resend code"}</button>
+          <button type="button" className="btn ghost small" onClick={() => { setStep("email"); setError(null); }}>{t("Use a different email")}</button>
+          <button type="button" className="btn ghost small" disabled={left > 0 || busy} onClick={() => void resendCode()}>{left > 0 ? t("Resend in {n}s", { n: left }) : t("Resend code")}</button>
         </div>
       </form>}
 
       {step === "details" && <RegistrationForm contact={null} onSaved={async ({ phoneVerified, phoneE164 }) => {
-        if (phoneVerified) { await finish("You're all set", email); return; }
+        if (phoneVerified) { await finish(t("You're all set"), email); return; }
         setPhone(phoneE164); setStep("phone");
       }} />}
 
-      {step === "phone" && <PhoneVerify phoneE164={phone} onVerified={() => finish("Number verified", email)} onSkip={() => void finish("Account ready", email)} />}
+      {step === "phone" && <PhoneVerify phoneE164={phone} onVerified={() => finish(t("Number verified"), email)} onSkip={() => void finish(t("Account ready"), email)} />}
 
       <p className="xs faint" style={{ margin: 0, display: "flex", gap: 6, alignItems: "center", justifyContent: "center" }}>
         <ShieldCheck size={13} /> Better Auth · every query runs as you under row-level security

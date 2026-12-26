@@ -7,10 +7,13 @@ import { useEffect, useState } from "react";
 import { backend, backendConfigured } from "@/lib/backend";
 import { EmptyState, Skeleton } from "@/components/ui/primitives";
 import { ButtonLink } from "@/components/ui/Button";
+import { LanguageSwitcher } from "@/components/shell/LanguageSwitcher";
+import { useI18n } from "@/lib/useI18n";
 import { AuthForm } from "./AuthForm";
 
 /** Standalone sign-in/sign-up. Signed-in visitors go straight to the dashboard. */
 export function AccountEntry() {
+  const { t } = useI18n();
   const router = useRouter();
   const [configured] = useState(() => backendConfigured());
   const [checking, setChecking] = useState(() => backendConfigured());
@@ -49,7 +52,7 @@ export function AccountEntry() {
   }
   return (
     <div className="stack">
-      <Link href="/" className="small muted" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><ArrowLeft size={14} /> Back to home</Link>
+      <div className="row-between"><Link href="/" className="small muted" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><ArrowLeft size={14} /> {t("Back to home")}</Link><LanguageSwitcher /></div>
       <AuthForm onDone={() => router.replace("/dashboard/fleet")} />
     </div>
   );

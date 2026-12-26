@@ -66,6 +66,8 @@ import { NotificationBell } from "./NotificationBell";
 import { PageHelpButton } from "./PageHelp";
 import { ProductTour } from "./ProductTour";
 import { ThemeToggle } from "./ThemeToggle";
+import { LanguageSwitcher } from "./LanguageSwitcher";
+import { useI18n } from "@/lib/useI18n";
 
 interface NavItem {
   href: string;
@@ -110,25 +112,27 @@ const isActive = (pathname: string, href: string) => (href === "/dashboard" ? pa
 
 function Item({ item, pathname, collapsed, onNavigate, pillId }: { item: NavItem; pathname: string; collapsed: boolean; onNavigate: () => void; pillId: string }) {
   const Icon = item.icon;
+  const { t } = useI18n();
   const active = isActive(pathname, item.href);
   return (
-    <Link href={item.href} className="nav-item" aria-current={active ? "page" : undefined} data-tip={collapsed ? item.label : undefined} onClick={onNavigate}>
+    <Link href={item.href} className="nav-item" aria-current={active ? "page" : undefined} data-tip={collapsed ? t(item.label) : undefined} onClick={onNavigate}>
       {active && <motion.span layoutId={pillId} className="nav-pill" transition={{ type: "spring", stiffness: 520, damping: 38 }} />}
       <Icon size={18} />
-      <span className="nav-label">{item.label}</span>
-      {item.badge && <span className="nav-badge">{item.badge}</span>}
+      <span className="nav-label">{t(item.label)}</span>
+      {item.badge && <span className="nav-badge">{t(item.badge)}</span>}
     </Link>
   );
 }
 
 function NavList({ pathname, collapsed, onNavigate, pillId }: { pathname: string; collapsed: boolean; onNavigate: () => void; pillId: string }) {
+  const { t } = useI18n();
   return (
     <nav className="stack" style={{ gap: 2 }}>
-      <div className="sb-section">Workspace</div>
+      <div className="sb-section">{t("Workspace")}</div>
       {WORKSPACE.map((i) => <Item key={i.href} item={i} pathname={pathname} collapsed={collapsed} onNavigate={onNavigate} pillId={pillId} />)}
-      <div className="sb-section">Your fleet</div>
+      <div className="sb-section">{t("Your fleet")}</div>
       {FLEET.map((i) => <Item key={i.href} item={i} pathname={pathname} collapsed={collapsed} onNavigate={onNavigate} pillId={pillId} />)}
-      <div className="sb-section">About the project</div>
+      <div className="sb-section">{t("About the project")}</div>
       {ABOUT.map((i) => <Item key={i.href} item={i} pathname={pathname} collapsed={collapsed} onNavigate={onNavigate} pillId={pillId} />)}
     </nav>
   );
@@ -136,12 +140,13 @@ function NavList({ pathname, collapsed, onNavigate, pillId }: { pathname: string
 
 function SidebarFooter({ collapsed, onNavigate, onSignOut }: { collapsed: boolean; onNavigate: () => void; onSignOut: () => void }) {
   const { user, profile } = useAccount();
+  const { t } = useI18n();
   const initial = (profile?.business_name ?? user?.email ?? "?").charAt(0).toUpperCase();
   return (
     <>
-      <Link href="/" className="nav-item" data-tip={collapsed ? "Back to site" : undefined} onClick={onNavigate}>
+      <Link href="/" className="nav-item" data-tip={collapsed ? t("Back to site") : undefined} onClick={onNavigate}>
         <Home size={18} />
-        <span className="nav-label">Back to site</span>
+        <span className="nav-label">{t("Back to site")}</span>
         <ArrowUpRight size={14} className="faint" />
       </Link>
       {user ? (
@@ -152,13 +157,13 @@ function SidebarFooter({ collapsed, onNavigate, onSignOut }: { collapsed: boolea
             <span>{user.email}</span>
           </div>
           {!collapsed && (
-            <button type="button" className="btn ghost small icon" style={{ marginLeft: "auto" }} onClick={onSignOut} aria-label="Sign out" title="Sign out"><LogOut size={15} /></button>
+            <button type="button" className="btn ghost small icon" style={{ marginLeft: "auto" }} onClick={onSignOut} aria-label={t("Sign out")} title={t("Sign out")}><LogOut size={15} /></button>
           )}
         </div>
       ) : (
-        <Link href="/account" className="btn primary" onClick={onNavigate} title="Sign in">
+        <Link href="/account" className="btn primary" onClick={onNavigate} title={t("Sign in")}>
           <LogIn size={16} />
-          <span className="nav-label">Sign in</span>
+          <span className="nav-label">{t("Sign in")}</span>
         </Link>
       )}
     </>
@@ -169,6 +174,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { user, profile, ready, configured, signOut } = useAccount();
   const { toast } = useToast();
+  const { t } = useI18n();
   const { setOpen: openPalette } = useCommandPalette();
   const [collapsedValue, setCollapsed] = useStoredState("bhl-sidebar", "expanded");
   const [theme, setTheme] = useStoredState("bhl-theme", "dark");
@@ -249,7 +255,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="sb-spacer" />
           <button type="button" className="sb-collapse" onClick={() => setCollapsed(collapsed ? "expanded" : "collapsed")} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-pressed={collapsed}>
             {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
-            <span className="sb-collapse-label">Collapse</span>
+            <span className="sb-collapse-label">{t("Collapse")}</span>
           </button>
           <SidebarFooter collapsed={collapsed} onNavigate={() => {}} onSignOut={() => setConfirmOut(true)} />
         </aside>
@@ -291,17 +297,17 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <div className="main">
         <header className="topbar">
-          <button type="button" className="btn ghost small icon menu-btn" onClick={() => setDrawer(true)} aria-label="Open menu" aria-expanded={drawerOpen}><Menu size={18} /></button>
+          <button type="button" className="btn ghost small icon menu-btn" onClick={() => setDrawer(true)} aria-label={t("Open menu")} aria-expanded={drawerOpen}><Menu size={18} /></button>
           <div className="crumbs">
             <span>Dashboard</span>
             <span aria-hidden="true">/</span>
-            <b>{current?.label ?? "Overview"}</b>
+            <b>{t(current?.label ?? "Overview")}</b>
           </div>
           <div className="grow" />
           <SearchButton />
           <NotificationBell />
           <PageHelpButton />
-          {configured && ready && !user && <Badge tone="amber" dot>Guest</Badge>}
+          {configured && ready && !user && <Badge tone="amber" dot>{t("Guest")}</Badge>}
           <Dropdown
             label="Account menu"
             items={menuItems}
@@ -309,11 +315,12 @@ export function AppShell({ children }: { children: ReactNode }) {
             trigger={(props, open) => (
               <button type="button" className="user-btn" {...props} aria-label="Account menu" data-open={open} data-tour="account">
                 <span className="avatar">{user ? initial : "G"}</span>
-                <span className="user-name">{user ? (profile?.business_name ?? "Account") : "Guest"}</span>
+                <span className="user-name">{user ? (profile?.business_name ?? "Account") : t("Guest")}</span>
                 <ChevronsUpDown size={14} className="faint" aria-hidden="true" />
               </button>
             )}
           />
+          <LanguageSwitcher compact />
           <ThemeToggle />
         </header>
         <main className="content" id="main" tabIndex={-1}>{children}</main>

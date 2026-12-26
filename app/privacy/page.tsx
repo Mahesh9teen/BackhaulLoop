@@ -11,14 +11,14 @@ const SECTIONS: ReadonlyArray<{ title: string; body: string[] }> = [
   ] },
   { title: "What we collect when you register", body: [
     "Your email address, full name, business name and mobile number. Optionally: what you do (send, drive or both), business type and city or area.",
-    "Then the working data you create: your vehicle profile, return trips, deliveries, handling notes, handoff photos and, only if a driver chooses to share it, live location for a delivery.",
+    "Then the working data you create: your vehicle profile, return trips, deliveries, handling notes, handoff photos and, only if a driver chooses to share it, live location for a delivery. If you use them: ratings and comments you give or receive after a delivery, chat messages with the other business in a loop, recurring schedules, API keys (stored only as a one-way hash) and webhook addresses.",
   ] },
   { title: "Why", body: [
     "Your email and mobile number are used to confirm it is really you: we email a 6-digit code to the address and text a 6-digit code to the number. We do not use them for marketing and we do not sell or share them.",
     "Your name and business name are used inside your own account.",
   ] },
   { title: "Who can see it", body: [
-    "Only you can read your name, number and email. Other businesses never see them. Rivals see zone labels, weights and rounded prices; exact addresses unlock only after both sides accept a loop.",
+    "Only you can read your name, number and email. Other businesses never see them. A rating or comment is visible to the two businesses involved; chat messages only to the two businesses in that loop. Trust facts (loops completed, an average from 3 ratings) are shown only to a business you share a loop with. Rivals see zone labels, weights and rounded prices; exact addresses unlock only after both sides accept a loop.",
     "The people running this prototype could technically reach its database. That is a limit of a prototype, not a promise of confidentiality beyond the app's own rules.",
   ] },
   { title: "How codes work", body: [
