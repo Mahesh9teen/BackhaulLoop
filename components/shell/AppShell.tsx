@@ -13,6 +13,7 @@ import {
   Download,
   HeartPulse,
   ShieldCheck,
+  CalendarClock,
   Home,
   LayoutDashboard,
   Layers,
@@ -83,6 +84,7 @@ const WORKSPACE: NavItem[] = [
 const FLEET: NavItem[] = [
   { href: "/dashboard/fleet", label: "Fleet DNA", icon: Truck },
   { href: "/dashboard/routes", label: "Return trips", icon: Route },
+  { href: "/dashboard/schedules", label: "Schedules", icon: CalendarClock },
   { href: "/dashboard/deliveries", label: "Deliveries", icon: PackagePlus },
   { href: "/dashboard/run-sheet", label: "Run sheet", icon: ListChecks },
   { href: "/dashboard/loops", label: "My loops", icon: Repeat2 },

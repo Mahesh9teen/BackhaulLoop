@@ -94,6 +94,12 @@ export const PAGE_HELP: readonly PageHelp[] = [
     tips: ["Issued statements cannot be edited, so check the ledger first."],
   },
   {
+    path: "/dashboard/schedules", title: "Recurring schedules", needsAccount: true,
+    summary: "Post the same return trip or delivery automatically on the days you choose, from a saved template.",
+    steps: ["Save a trip (Return trips) or a delivery (Deliveries) as a template first.", "Choose the template, the days, the time and your time zone.", "Create it: the next 7 days post at once, then every night.", "Pause, resume or delete a schedule any time; Run now posts anything missing."],
+    tips: ["One post per schedule per day: running it again never duplicates.", "Deleting a template removes the schedules that use it.", "You can keep up to 10 schedules."],
+  },
+  {
     path: "/dashboard/receipt", title: "Delivery receipt", needsAccount: true,
     summary: "A printable proof of one finished delivery: stage times, recorded evidence and the agreed amounts.",
     steps: ["Open it from a delivered loop in My loops (Delivery receipt).", "Check the times, evidence and amounts.", "Press Print / save as PDF, or Copy as text for your accounts."],
