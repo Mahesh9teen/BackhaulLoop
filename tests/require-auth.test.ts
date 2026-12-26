@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, createElement } from "react";
+import { act, createElement, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RequireAuth } from "@/components/shell/RequireAuth";
@@ -12,7 +12,7 @@ vi.mock("@/components/shell/AccountProvider", () => ({ useAccount: () => ({ ...m
 vi.mock("@/components/account/AuthForm", () => ({ AuthForm: () => createElement("div", { "data-testid": "auth-form" }, "AUTH FORM") }));
 
 let root: Root, container: HTMLDivElement;
-const render = async () => { await act(async () => root.render(createElement(RequireAuth, { needsProfile: false, children: createElement("p", null, "SECRET PAGE") }))); };
+const render = async () => { await act(async () => root.render(createElement(RequireAuth, { needsProfile: false } as ComponentProps<typeof RequireAuth>, createElement("p", null, "SECRET PAGE")))); };
 const text = () => container.textContent ?? "";
 
 beforeEach(() => {

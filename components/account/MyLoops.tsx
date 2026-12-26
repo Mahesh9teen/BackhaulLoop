@@ -15,6 +15,7 @@ import { DeliveryTimeline } from "./DeliveryTimeline";
 import { HandoffPhotoViewer, HandoffUploader } from "./HandoffEvidence";
 import { ShareTracking } from "./ShareTracking";
 import { FeeEstimate, FeeLine, type FeeRecord } from "./FeeLine";
+import { CounterpartyTrust, LoopCompanion } from "./LoopCompanion";
 import { MATCH_REASONS } from "@/lib/matchReasons";
 import { accessToken } from "@/lib/session";
 
@@ -91,15 +92,17 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
   const [busy, setBusy] = useState<string | null>(null);
   const [pendingHandoffs, setPendingHandoffs] = useState<Record<string, boolean>>({});
   const [fees, setFees] = useState<Record<string, FeeRecord>>({});
+  const [unread, setUnread] = useState<Record<string, number>>({});
 
   const load = useCallback(async () => {
     try {
-      const [r, i, b, checks, feeRows] = await Promise.all([
+      const [r, i, b, checks, feeRows, unreadRows] = await Promise.all([
         backend().from("delivery_requests").select("id,zone_from,zone_to,payload_kg,handling_note,handshake_status,matched_leg_id,owner_id,sender_accepted,driver_accepted,loop_price_usd,handoff_pickup_key,handoff_dropoff_key,require_verified_photos,require_loading_check,require_recipient_code,cancellation_reason,estimated_pickup_at,estimated_delivery_at").order("created_at", { ascending: false }),
         backend().rpc("my_incoming_proposals"),
         backend().rpc("request_board"),
         backend().from("loading_checks").select("request_id"),
         backend().from("platform_fees").select("request_id,state,fee_usd,sender_fee_usd,driver_fee_usd"),
+        backend().rpc("loop_chat_unread"),
       ]);
       if (r.error) throw r.error;
       if (i.error) throw i.error;
@@ -111,6 +114,8 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
       setBoard((b.data ?? []) as BoardRow[]);
       // Fee records are informational: a failure here must never hide the loops themselves.
       setFees(feeRows.error ? {} : Object.fromEntries(((feeRows.data ?? []) as FeeRecord[]).map((fee) => [fee.request_id, fee])));
+      // Likewise for chat badges.
+      setUnread(unreadRows.error ? {} : Object.fromEntries(((unreadRows.data ?? []) as Array<{ request_id: string; unread: number }>).map((u) => [u.request_id, Number(u.unread)])));
       setError(null);
     } catch (err) {
       setError(errMessage(err));
@@ -198,7 +203,8 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
       {r.handoff_pickup_key && <HandoffPhotoViewer requestId={r.id} stage="pickup" />}
       {r.handoff_dropoff_key && <HandoffPhotoViewer requestId={r.id} stage="delivery" />}
     </div>;
-    if (r.handshake_status === "delivered") return <div className="stack"><DeliveryTimeline id={r.id} />{photos}</div>;
+    const companion = <LoopCompanion requestId={r.id} userId={userId} status={r.handshake_status} unread={unread[r.id] ?? 0} onRead={() => void load()} />;
+    if (r.handshake_status === "delivered") return <div className="stack"><DeliveryTimeline id={r.id} />{photos}{companion}</div>;
     const stage = r.handoff_pickup_key ? "delivery" : "pickup";
     return <div className="stack">
       <DeliveryTimeline id={r.id} />
@@ -210,6 +216,7 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
       {photos}
       {!r.handoff_dropoff_key && <HandoffUploader requestId={r.id} stage={stage} onRecorded={load} onPendingChange={(pending) => setPending(r.id, pending)}
         disabled={!!busy || (!r.handoff_pickup_key && r.require_loading_check && !r.loading_checked)} />}
+      {companion}
     </div>;
   }
   const mineAll = useMemo(() => rows.filter((r) => r.owner_id === userId), [rows, userId]);
@@ -283,6 +290,7 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
               {r.handshake_status === "proposed" && r.sender_accepted && <span className="muted small">Waiting for the driver to accept…</span>}
               {!["delivered", "cancelled"].includes(r.handshake_status) && !r.handoff_pickup_key && <CancelLoopButton requestId={r.id} disabled={!!busy || !!pendingHandoffs[r.id]} onCancelled={() => { setCandidates((current) => ({ ...current, [r.id]: [] })); void load(); }} />}
             </div>
+            {r.handshake_status === "proposed" && <CounterpartyTrust requestId={r.id} />}
             {r.cancellation_reason && <p className="small">Cancelled: {r.cancellation_reason}</p>}
             {r.handshake_status === "pending" && diagnostics[r.id] && <div className="note-box small">
               Checked {diagnostics[r.id].checked} open legs in your matching network; showing up to 10 safe matches. Rejection reasons can overlap.
@@ -314,6 +322,7 @@ export function MyLoops({ userId, lang, refreshKey }: { userId: string; lang: st
             <div className="title">{p.zone_from} → {p.zone_to} · {p.payload_kg} kg</div>
             <div className="meta"><span>you earn ${p.loop_price_usd}</span><span>+{p.added_km} km</span><span className="badge amber">addresses locked until both accept</span></div>
             <FeeEstimate eachSideBenefitUsd={Number(p.loop_price_usd)} role="driver" />
+            <CounterpartyTrust requestId={p.request_id} />
             {!p.driver_accepted && <button className="btn small primary" disabled={!!busy} onClick={() => act(`dacc-${p.request_id}`, () => backend().rpc("accept_loop", { p_request_id: p.request_id }), "You accepted the loop.")}>Accept Loop</button>}
             {p.handshake_status === "proposed" && <CancelLoopButton requestId={p.request_id} disabled={!!busy} onCancelled={() => void load()} />}
           </div>

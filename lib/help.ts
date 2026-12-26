@@ -94,6 +94,12 @@ export const PAGE_HELP: readonly PageHelp[] = [
     tips: ["Issued statements cannot be edited, so check the ledger first."],
   },
   {
+    path: "/dashboard/receipt", title: "Delivery receipt", needsAccount: true,
+    summary: "A printable proof of one finished delivery: stage times, recorded evidence and the agreed amounts.",
+    steps: ["Open it from a delivered loop in My loops (Delivery receipt).", "Check the times, evidence and amounts.", "Press Print / save as PDF, or Copy as text for your accounts."],
+    tips: ["It shows the agreed loop price, not a payment confirmation, and is not a tax invoice.", "Only the two businesses in the loop can open it."],
+  },
+  {
     path: "/dashboard/privacy", title: "Privacy & data", needsAccount: true,
     summary: "Download everything we hold about you, see and end your sign-in sessions, or permanently delete your account.",
     steps: ["Press Download my data for a JSON copy of your own records.", "Check Where you are signed in and end any session you do not recognise.", "To leave, choose Delete my account and type DELETE."],
