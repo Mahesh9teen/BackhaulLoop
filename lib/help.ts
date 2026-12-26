@@ -94,6 +94,12 @@ export const PAGE_HELP: readonly PageHelp[] = [
     tips: ["Issued statements cannot be edited, so check the ledger first."],
   },
   {
+    path: "/dashboard/developers", title: "Developers", needsAccount: true,
+    summary: "Read your own data with an API key, or receive a signed event at your address whenever a loop changes.",
+    steps: ["Create an API key and copy it: it is shown only once.", "Call the read-only API with Authorization: Bearer <key>.", "Or add a webhook URL, copy its signing secret, and verify each event's signature.", "Press Send test event to check your endpoint end to end."],
+    tips: ["Keys can only read; they can never post, accept or cancel anything.", "Webhook payloads hold zone labels, weights, roles and timings, never addresses or notes.", "Revoke a key or turn off a webhook any time; a lost secret means making a new one."],
+  },
+  {
     path: "/dashboard/analytics", title: "Analytics", needsAccount: true,
     summary: "Your own delivery performance and the neighbourhood's busiest corridors.",
     steps: ["Check the headline numbers: loops delivered, kilograms moved, money and follow-through.", "Read your busiest corridors and the days you deliver on.", "See how long pickup and delivery usually take, and how often you land on plan."],

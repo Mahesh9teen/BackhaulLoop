@@ -2,9 +2,10 @@
 // Like the nightly job it calls the Amplify backend with the function's own IAM role (`service_role`); that role may only execute the
 // dispatcher RPCs granted in migrations/20261217200001_notification_channels_and_dispatch.sql.
 //
-// Channels: email through Amazon SES (the sender address must be a verified SES identity) and Web Push (VAPID).
+// Channels: email through Amazon SES (the sender address must be a verified SES identity), Web Push (VAPID) and signed webhooks (see webhook.mjs).
 
 import { runDispatch } from "./dispatch.mjs";
+import { createWebhookSender } from "./webhook.mjs";
 
 const LOCAL_URL = /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/;
 
@@ -53,7 +54,7 @@ export function createSenders(env, deps = {}) {
       throw classifyPushError(err);
     }
   }
-  return { sendEmail, sendPush };
+  return { sendEmail, sendPush, sendWebhook: createWebhookSender(deps.webhook) };
 }
 
 async function buildAdminClient(env) {
