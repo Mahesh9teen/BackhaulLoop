@@ -94,6 +94,12 @@ export const PAGE_HELP: readonly PageHelp[] = [
     tips: ["Issued statements cannot be edited, so check the ledger first."],
   },
   {
+    path: "/dashboard/analytics", title: "Analytics", needsAccount: true,
+    summary: "Your own delivery performance and the neighbourhood's busiest corridors.",
+    steps: ["Check the headline numbers: loops delivered, kilograms moved, money and follow-through.", "Read your busiest corridors and the days you deliver on.", "See how long pickup and delivery usually take, and how often you land on plan."],
+    tips: ["Everything is computed from your own loops; other businesses are never named.", "Network corridors appear only when at least 3 loops and 3 different businesses took part.", "Follow-through is the share of your finished loops that you did not cancel."],
+  },
+  {
     path: "/dashboard/schedules", title: "Recurring schedules", needsAccount: true,
     summary: "Post the same return trip or delivery automatically on the days you choose, from a saved template.",
     steps: ["Save a trip (Return trips) or a delivery (Deliveries) as a template first.", "Choose the template, the days, the time and your time zone.", "Create it: the next 7 days post at once, then every night.", "Pause, resume or delete a schedule any time; Run now posts anything missing."],

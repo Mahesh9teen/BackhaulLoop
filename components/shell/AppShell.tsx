@@ -4,6 +4,7 @@ import { AnimatePresence, motion, type PanInfo } from "framer-motion";
 import {
   ArrowUpRight,
   Activity,
+  BarChart3,
   Award,
   Calculator,
   ClipboardCheck,
@@ -90,6 +91,7 @@ const FLEET: NavItem[] = [
   { href: "/dashboard/loops", label: "My loops", icon: Repeat2 },
   { href: "/dashboard/operations", label: "Operations", icon: Activity },
   { href: "/dashboard/ledger", label: "Savings ledger", icon: PiggyBank },
+  { href: "/dashboard/analytics", label: "Analytics", icon: BarChart3, badge: "New" },
   { href: "/dashboard/statements", label: "Statements", icon: Receipt },
   { href: "/dashboard/notifications", label: "Notifications", icon: MailCheck },
   { href: "/dashboard/privacy", label: "Privacy & data", icon: ShieldCheck },

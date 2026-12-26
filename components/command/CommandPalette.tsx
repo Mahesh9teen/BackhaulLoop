@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   CornerDownLeft,
   Activity,
+  BarChart3,
   Award,
   Calculator,
   ClipboardCheck,
@@ -71,6 +72,7 @@ const NAV = [
   nav("Deliveries", "/dashboard/deliveries", PackagePlus, ["request", "send", "post"]),
   nav("Run sheet", "/dashboard/run-sheet", ListChecks, ["driver", "stops", "pickup", "gps", "today"]),
   nav("My loops", "/dashboard/loops", Repeat2, ["matches", "handshake", "accept"]),
+  nav("Analytics", "/dashboard/analytics", BarChart3, ["stats", "charts", "corridors", "performance", "trends", "insights", "weekday"]),
   nav("Savings ledger", "/dashboard/ledger", PiggyBank, ["money", "history", "earned"]),
   nav("Notifications", "/dashboard/notifications", MailCheck, ["email", "push", "alerts", "browser", "settings"]),
   nav("Privacy & data", "/dashboard/privacy", ShieldCheck, ["delete", "export", "download", "gdpr", "sessions", "sign out", "account", "erase", "data"]),
