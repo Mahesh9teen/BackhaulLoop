@@ -59,7 +59,7 @@ export function CargoManifest() {
     <h2 className="card-title">Compartment setup and pooled manifest</h2>
     <p className="small muted">Configure physically separate bays before the first reservation, then save a route template to reuse them. Every bay needs known kg/m³ limits. Chilled bays also require a chilled-capable vehicle. These are operator declarations, not safety certification.</p>
     <form className="stack" onSubmit={(e) => void submit(e, false)}>
-      <div className="field"><label htmlFor="manifest-leg">Your return trip</label><select id="manifest-leg" value={selected} onChange={(e) => { setSelected(e.target.value); setManifest(null); setError(null); }} required><option value="" disabled>Choose a trip</option>{legs.map((l) => <option key={l.id} value={l.id}>{l.id.slice(0, 8)} · {new Date(l.depart_at).toLocaleString()} · {l.booking_locked ? "started" : "not started"}</option>)}</select></div>
+      <div className="field"><label htmlFor="manifest-leg">Your return trip</label><select id="manifest-leg" value={selected} onChange={(e) => { setSelected(e.target.value); setManifest(null); setError(null); }} required><option value="" disabled>Choose a trip</option>{legs.map((l) => <option key={l.id} value={l.id}>Departs {new Date(l.depart_at).toLocaleString()} · {l.booking_locked ? "started" : "not started"} · #{l.id.slice(0, 4)}</option>)}</select></div>
       <div><Button loading={busy} disabled={!selected}>Refresh pooled manifest</Button></div>
     </form>
     {error && <div className="alert" role="alert">{error}</div>}

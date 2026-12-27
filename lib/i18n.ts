@@ -79,7 +79,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Sign in with your password": "Inicia sesión con tu contraseña", "For accounts created with a password.": "Para cuentas creadas con contraseña.",
   "Check your email": "Revisa tu correo",
   "We sent a {n}-digit code to {email}. It can take a minute.": "Enviamos un código de {n} dígitos a {email}. Puede tardar un minuto.",
-  "Tell us about your business": "Cuéntanos sobre tu negocio", "Step 2 of 3 · Your email is verified.": "Paso 2 de 3 · Tu correo está verificado.",
+  "Tell us about your business": "Cuéntanos sobre tu negocio", "Step 2 of 3 · You're signed in.": "Paso 2 de 3 · Has iniciado sesión.",
   "Confirm your mobile number": "Confirma tu número de móvil", "Step 3 of 3 · We text a code to be sure it's yours.": "Paso 3 de 3 · Te enviamos un SMS para confirmar que es tuyo.",
   "Email": "Correo electrónico", "Password": "Contraseña", "6-digit code": "Código de 6 dígitos",
   "Email me a code": "Envíame un código", "Verify and continue": "Verificar y continuar", "Please wait…": "Espera…", "Checking…": "Comprobando…",

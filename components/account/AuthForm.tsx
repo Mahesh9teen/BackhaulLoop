@@ -123,7 +123,7 @@ export function AuthForm({ onDone, bare = false }: { onDone: () => void | Promis
   const titles: Record<Step, { h: string; p: string }> = {
     email: { h: usePassword ? t("Sign in with your password") : t("Sign in or create your account"), p: usePassword ? t("For accounts created with a password.") : t("We email you a 6-digit code. No password to remember.") },
     code: { h: t("Check your email"), p: t("We sent a {n}-digit code to {email}. It can take a minute.", { n: OTP_LENGTH, email }) },
-    details: { h: t("Tell us about your business"), p: t("Step 2 of 3 · Your email is verified.") },
+    details: { h: t("Tell us about your business"), p: t("Step 2 of 3 · You're signed in.") },
     phone: { h: t("Confirm your mobile number"), p: t("Step 3 of 3 · We text a code to be sure it's yours.") },
   };
 

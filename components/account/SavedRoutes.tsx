@@ -57,7 +57,7 @@ export function SavedRoutes({ onPosted }: { onPosted: () => void }) {
     <p className="small muted">New snapshots also preserve volume capacity and configured compartments. Set up bays before saving; older templates remain unconfigured.</p>
     {error && <div className="alert" role="alert">{error} <button className="btn small" type="button" onClick={() => setVersion((v) => v + 1)}>Reload templates</button></div>}
     <form className="stack" onSubmit={(e) => void submit(e, "save")}>
-      <div className="field"><label htmlFor="template-leg">Source return trip</label><select id="template-leg" name="leg" defaultValue="" required><option value="" disabled>Choose your posted trip</option>{legs.map((leg) => <option key={leg.id} value={leg.id}>{leg.id.slice(0, 8)} · {new Date(leg.created_at).toLocaleString()} · {leg.status}</option>)}</select></div>
+      <div className="field"><label htmlFor="template-leg">Source return trip</label><select id="template-leg" name="leg" defaultValue="" required><option value="" disabled>Choose your posted trip</option>{legs.map((leg) => <option key={leg.id} value={leg.id}>Posted {new Date(leg.created_at).toLocaleString()} · {leg.status} · #{leg.id.slice(0, 4)}</option>)}</select></div>
       <div className="field"><label htmlFor="template-name">Template name</label><input id="template-name" name="name" maxLength={80} required /></div>
       <div><Button loading={busy} disabled={legs.length === 0}>Save route template</Button></div>
     </form>
