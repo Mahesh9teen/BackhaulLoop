@@ -6,6 +6,12 @@ Do them in this order: 1, 2, 3.
 
 ---
 
+## Status (27 Dec 2026)
+
+- `proof\01-cli-version.png` to `proof\04-deploy-output.png`: **done**, rendered from the real command output on this machine (account id redacted, publishable key truncated). Re-capture them yourself with the steps below if you prefer genuine terminal windows.
+- `proof\05-amplify-console-plan.png`: **still needed** from you (Amplify console, Basic plan).
+- `proof\demo-walkthrough-silent.webm`: **done**, 2:16, silent screen recording of the public pages on production with on-screen chapter titles. It is git-ignored (10 MB). It does not show signed-in features (chat, rating, receipt, schedules, analytics, API); record those yourself with your voice-over using the script in section 3.
+
 ## 1. Capture the 5 Agent Toolkit screenshots
 
 `pwsh` is not installed on this machine, so use Windows PowerShell instead. From `C:\Projects\BackhaulLoop\backhaulloop`:

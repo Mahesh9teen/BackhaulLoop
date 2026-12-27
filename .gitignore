@@ -49,3 +49,6 @@ amplify.local.json
 next-env.d.ts
 
 /amplify.local.json
+
+# large demo recordings stay local
+proof/*.webm
