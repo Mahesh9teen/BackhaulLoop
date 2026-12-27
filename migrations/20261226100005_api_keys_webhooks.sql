@@ -64,17 +64,19 @@ begin
 end
 $$;
 
-create function public.api_list_loops(p_owner text, p_status text default null, p_limit int default 50, p_before timestamptz default null) returns jsonb
+-- Keyset paging on (created_at, id), newest first. The cursor keeps the full microsecond timestamp, so rows that share a timestamp (common: many
+-- occurrences are made in one transaction) are neither skipped nor repeated across pages.
+create function public.api_list_loops(p_owner text, p_status text default null, p_limit int default 50, p_before_ts timestamptz default null, p_before_id uuid default null) returns jsonb
   language sql stable security definer set search_path = public, pg_temp
 as $$
-  select coalesce(jsonb_agg(row_to_json(x)::jsonb order by x.created_at desc, x.id), '[]') from (
+  select coalesce(jsonb_agg(row_to_json(x)::jsonb order by x.created_at desc, x.id desc), '[]') from (
     select r.id, case when r.owner_id = p_owner then 'sender' else 'driver' end as role, r.handshake_status as status, r.zone_from, r.zone_to, r.payload_kg,
            r.loop_price_usd, r.created_at, r.accepted_at, r.picked_up_at, r.delivered_at, r.cancelled_at, r.cancellation_reason
     from public.delivery_requests r left join public.return_legs l on l.id = coalesce(r.matched_leg_id, r.cancelled_leg_id)
     where (r.owner_id = p_owner or l.owner_id = p_owner)
       and (p_status is null or r.handshake_status = p_status)
-      and (p_before is null or r.created_at < p_before)
-    order by r.created_at desc, r.id limit least(greatest(coalesce(p_limit, 50), 1), 100)
+      and (p_before_ts is null or (r.created_at, r.id) < (p_before_ts, coalesce(p_before_id, 'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid)))
+    order by r.created_at desc, r.id desc limit least(greatest(coalesce(p_limit, 50), 1), 100)
   ) x
 $$;
 
@@ -106,9 +108,9 @@ create function public.api_me(p_owner text) returns jsonb
 as $$
   select row_to_json(x)::jsonb from (select business_name, vehicle_type, created_at from public.producer_profiles where user_id = p_owner) x
 $$;
-revoke all on function public.api_authenticate(text), public.api_list_loops(text, text, int, timestamptz), public.api_get_loop(text, uuid),
+revoke all on function public.api_authenticate(text), public.api_list_loops(text, text, int, timestamptz, uuid), public.api_get_loop(text, uuid),
   public.api_ledger(text), public.api_me(text) from public, anon, authenticated;
-grant execute on function public.api_authenticate(text), public.api_list_loops(text, text, int, timestamptz), public.api_get_loop(text, uuid),
+grant execute on function public.api_authenticate(text), public.api_list_loops(text, text, int, timestamptz, uuid), public.api_get_loop(text, uuid),
   public.api_ledger(text), public.api_me(text) to service_role;
 
 -- ---- Webhooks as a notification channel ------------------------------------------------------------------------------------------------------------

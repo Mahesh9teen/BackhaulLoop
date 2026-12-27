@@ -76,6 +76,12 @@ select t.assert(jsonb_array_length(:'loops_b'::jsonb) = 2 and exists (select 1 f
 select t.assert(jsonb_array_length(public.api_list_loops('ak-b', 'pending')) = 1 and jsonb_array_length(public.api_list_loops('ak-b', 'delivered')) = 1, 'the status filter works');
 select t.assert(jsonb_array_length(public.api_list_loops('ak-b', null, 1)) = 1, 'the limit works');
 select t.assert(jsonb_array_length(public.api_list_loops('nobody')) = 0, 'an unknown owner has no loops');
+-- Keyset paging: both of ak-b's loops share one created_at (one transaction), yet a page of one then the next page returns each exactly once.
+select public.api_list_loops('ak-b', null, 1)->0 as page1 \gset
+select t.assert(:'page1'::jsonb->>'id' is not null, 'the first page returns one loop');
+select (public.api_list_loops('ak-b', null, 1, (:'page1'::jsonb->>'created_at')::timestamptz, (:'page1'::jsonb->>'id')::uuid)->0)->>'id' as page2_id \gset
+select t.assert(:'page2_id' is not null and :'page2_id' <> (:'page1'::jsonb->>'id'), 'the next page returns the other loop even though the timestamps are identical');
+select t.assert(jsonb_array_length(public.api_list_loops('ak-b', null, 1, (:'page1'::jsonb->>'created_at')::timestamptz, :'page2_id'::uuid)) = 0 or (public.api_list_loops('ak-b', null, 1, (:'page1'::jsonb->>'created_at')::timestamptz, :'page2_id'::uuid)->0)->>'id' not in (:'page1'::jsonb->>'id', :'page2_id'), 'paging past the last loop returns nothing already seen');
 select t.assert((public.api_get_loop('ak-a', 'fb000000-0000-0000-0000-000000000001')->>'loop_price_usd')::numeric = 12.5, 'a single loop can be read by a party');
 select t.assert(public.api_get_loop('ak-a', 'fb000000-0000-0000-0000-000000000002') is null, 'but not someone else''s loop');
 select t.assert((public.api_ledger('ak-a')#>>'{0,saved_usd}')::numeric = 4.2 and jsonb_array_length(public.api_ledger('ak-b')) = 0, 'the ledger is per owner');

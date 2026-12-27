@@ -1,5 +1,7 @@
 import { bearerApiKey, sha256Hex } from "./apiKeys";
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /** The read-only HTTP API. Every request is authenticated by an API key and answers only about the key's own business. */
 
 export type ApiResource = { kind: "loops" } | { kind: "loop"; id: string } | { kind: "ledger" } | { kind: "me" };
@@ -10,22 +12,37 @@ export interface ApiV1Deps {
   allow: (keyHash: string) => boolean;
   hash?: (key: string) => Promise<string>;
   authenticate: (hash: string) => Promise<RpcResult<string>>;
-  listLoops: (owner: string, status: string | null, limit: number, before: string | null) => Promise<RpcResult<unknown[]>>;
+  listLoops: (owner: string, status: string | null, limit: number, cursor: LoopCursor | null) => Promise<RpcResult<unknown[]>>;
   getLoop: (owner: string, id: string) => Promise<RpcResult<unknown>>;
   ledger: (owner: string) => Promise<RpcResult<unknown[]>>;
   me: (owner: string) => Promise<RpcResult<unknown>>;
   log?: (message: string) => void;
 }
 
+/** Keyset position: the full-precision timestamp and id of the last row returned. Opaque to callers. */
+export interface LoopCursor { ts: string; id: string }
+
+const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/;
+
+export const encodeCursor = (row: { created_at?: unknown; id?: unknown }): string | null =>
+  typeof row.created_at === "string" && typeof row.id === "string" ? Buffer.from(`${row.created_at}|${row.id}`).toString("base64url") : null;
+
+/** Reads a cursor made by encodeCursor; anything else (including a tampered value) is rejected rather than passed to the database. */
+export function decodeCursor(value: string): LoopCursor | null {
+  if (!/^[A-Za-z0-9_-]{20,120}$/.test(value)) return null;
+  const [ts, id, ...rest] = Buffer.from(value, "base64url").toString("utf8").split("|");
+  return rest.length === 0 && ts && id && TIMESTAMP.test(ts) && UUID.test(id) ? { ts, id } : null;
+}
+
 export const LOOP_STATUSES = ["pending", "proposed", "accepted_by_both", "delivered", "cancelled"] as const;
 export const RATE_LIMIT_PER_MINUTE = 60;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 
 const baseHeaders = { "cache-control": "no-store", "x-content-type-options": "nosniff", "x-ratelimit-limit": String(RATE_LIMIT_PER_MINUTE) };
 const respond = (body: unknown, status: number, extra: Record<string, string> = {}) => Response.json(body, { status, headers: { ...baseHeaders, ...extra } });
 const problem = (status: number, code: string, message: string, extra: Record<string, string> = {}) => respond({ error: { code, message } }, status, extra);
 
-export function parseListQuery(params: URLSearchParams): { ok: true; status: string | null; limit: number; before: string | null } | { ok: false; message: string } {
+export function parseListQuery(params: URLSearchParams): { ok: true; status: string | null; limit: number; cursor: LoopCursor | null } | { ok: false; message: string } {
   const status = params.get("status");
   if (status !== null && !(LOOP_STATUSES as readonly string[]).includes(status)) return { ok: false, message: `status must be one of ${LOOP_STATUSES.join(", ")}.` };
   const rawLimit = params.get("limit");
@@ -34,14 +51,13 @@ export function parseListQuery(params: URLSearchParams): { ok: true; status: str
     limit = Number(rawLimit);
     if (!/^\d+$/.test(rawLimit) || limit < 1 || limit > 100) return { ok: false, message: "limit must be a whole number from 1 to 100." };
   }
-  const rawBefore = params.get("before");
-  let before: string | null = null;
-  if (rawBefore !== null) {
-    const time = Date.parse(rawBefore);
-    if (!Number.isFinite(time)) return { ok: false, message: "before must be an ISO 8601 date-time." };
-    before = new Date(time).toISOString();
+  const rawCursor = params.get("cursor");
+  let cursor: LoopCursor | null = null;
+  if (rawCursor !== null) {
+    cursor = decodeCursor(rawCursor);
+    if (!cursor) return { ok: false, message: "cursor is not valid. Use the next_cursor value from the previous page unchanged." };
   }
-  return { ok: true, status, limit, before };
+  return { ok: true, status, limit, cursor };
 }
 
 export async function handleApiV1(request: Request, resource: ApiResource, deps: ApiV1Deps): Promise<Response> {
@@ -60,10 +76,10 @@ export async function handleApiV1(request: Request, resource: ApiResource, deps:
     if (resource.kind === "loops") {
       const query = parseListQuery(new URL(request.url).searchParams);
       if (!query.ok) return problem(400, "invalid_request", query.message);
-      const result = await deps.listLoops(owner, query.status, query.limit, query.before);
+      const result = await deps.listLoops(owner, query.status, query.limit, query.cursor);
       if (result.error || !Array.isArray(result.data)) return unavailable();
-      const last = result.data.at(-1) as { created_at?: unknown } | undefined;
-      return respond({ data: result.data, next_before: result.data.length === query.limit && typeof last?.created_at === "string" ? last.created_at : null }, 200);
+      const last = result.data.at(-1) as { created_at?: unknown; id?: unknown } | undefined;
+      return respond({ data: result.data, next_cursor: result.data.length === query.limit && last ? encodeCursor(last) : null }, 200);
     }
     if (resource.kind === "loop") {
       if (!UUID.test(resource.id)) return problem(400, "invalid_request", "The loop id must be a UUID.");

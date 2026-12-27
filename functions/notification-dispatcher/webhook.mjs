@@ -61,12 +61,22 @@ export async function vetHost(url, lookup = dns.lookup) {
   return { parsed, address: addresses[0].address, family: addresses[0].family };
 }
 
+/**
+ * A DNS lookup that always answers with the one vetted address. Node 20+ connects with autoSelectFamily and calls lookup with {all: true},
+ * which expects an array; the older single-address form is still used elsewhere, so both shapes are answered.
+ */
+export const pinnedLookup = (address, family) => (_host, options, callback) => {
+  const done = typeof options === "function" ? options : callback;
+  if (options && typeof options === "object" && options.all) done(null, [{ address, family }]);
+  else done(null, address, family);
+};
+
 /** One HTTPS POST pinned to a vetted address. Resolves with the status code only. */
 export function postPinned({ parsed, address, family, headers, body, request = https.request }) {
   return new Promise((resolve, reject) => {
     const req = request({
       protocol: "https:", hostname: parsed.hostname, port: 443, path: `${parsed.pathname}${parsed.search}`, method: "POST", headers,
-      lookup: (_host, _opts, cb) => cb(null, address, family), timeout: TIMEOUT_MS, servername: parsed.hostname,
+      lookup: pinnedLookup(address, family), timeout: TIMEOUT_MS, servername: parsed.hostname,
     }, (res) => {
       let seen = 0;
       res.on("data", (chunk) => { seen += chunk.length; if (seen > MAX_RESPONSE_BYTES) res.destroy(); });

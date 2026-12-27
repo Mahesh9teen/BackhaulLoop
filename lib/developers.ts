@@ -24,7 +24,7 @@ export function webhookErrorMessage(message: string | undefined): string {
 
 export const API_ENDPOINTS = [
   { path: "/api/v1/me", what: "The business your key belongs to." },
-  { path: "/api/v1/loops?status=delivered&limit=50&before=", what: "Your loops, newest first. status, limit (1 to 100) and before (an ISO date-time, from next_before) are optional." },
+  { path: "/api/v1/loops?status=delivered&limit=50&cursor=", what: "Your loops, newest first. status, limit (1 to 100) and cursor (the next_cursor value from the previous page, unchanged) are optional." },
   { path: "/api/v1/loops/{id}", what: "One of your loops." },
   { path: "/api/v1/ledger", what: "Your monthly savings and earnings." },
 ] as const;

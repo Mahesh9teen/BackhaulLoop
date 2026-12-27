@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { runDispatch, type RpcClient } from "../functions/notification-dispatcher/dispatch.mjs";
 import { createSenders } from "../functions/notification-dispatcher/index.mjs";
 import { EventEmitter } from "node:events";
-import { createWebhookSender, isBlockedAddress, postPinned, signWebhook, vetHost, webhookEvent } from "../functions/notification-dispatcher/webhook.mjs";
+import net from "node:net";
+import { createWebhookSender, isBlockedAddress, pinnedLookup, postPinned, signWebhook, vetHost, webhookEvent } from "../functions/notification-dispatcher/webhook.mjs";
 
 const notification = { id: "n1", kind: "delivered", created_at: "2026-12-26T10:00:00Z", request_id: "r1", payload: { zone_from: "Zone A", zone_to: "Zone E", total_seconds: 3600 } };
 const PUBLIC = [{ address: "93.184.216.34", family: 4 }];
@@ -143,12 +144,33 @@ describe("postPinned", () => {
   it("connects to the vetted address regardless of what the name would resolve to, keeping the host for TLS", async () => {
     const { request, captured } = fakeRequest((_req, respond) => { const res = Object.assign(new EventEmitter(), { statusCode: 204, destroy: () => {} }); respond(res); res.emit("end"); });
     expect(await postPinned({ ...target, request })).toBe(204);
-    const options = captured.options as { lookup: (h: string, o: unknown, cb: (e: null, a: string, f: number) => void) => void; hostname: string; servername: string; path: string; port: number };
+    const options = captured.options as { lookup: (h: string, o: unknown, cb: (e: null, a: unknown, f: number) => void) => void; hostname: string; servername: string; path: string; port: number };
     const answer: unknown[] = [];
     options.lookup("anything.example", {}, (_e, a, f) => answer.push(a, f));
     expect(answer).toEqual(["93.184.216.34", 4]);
     expect(options).toMatchObject({ hostname: "hooks.acme.io", servername: "hooks.acme.io", path: "/b?x=1", port: 443, method: "POST" });
     expect(captured.body).toBe("{}");
+  });
+  it("answers both lookup call shapes, and Node itself accepts it when opening a real socket to the pinned address", async () => {
+    const lookup = pinnedLookup("127.0.0.1", 4);
+    const shapes: unknown[] = [];
+    lookup("x.invalid", { all: true }, (_e: unknown, a: unknown) => shapes.push(a));
+    lookup("x.invalid", {}, (_e: unknown, a: unknown, f: unknown) => shapes.push([a, f]));
+    lookup("x.invalid", ((_e: unknown, a: unknown) => shapes.push(a)) as never, undefined as never);
+    expect(shapes).toEqual([[{ address: "127.0.0.1", family: 4 }], ["127.0.0.1", 4], "127.0.0.1"]);
+
+    const server = net.createServer((socket) => socket.end("hello"));
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as net.AddressInfo;
+    const received = await new Promise<string>((resolve, reject) => {
+      const socket = net.connect({ host: "never-resolves.invalid", port, lookup } as net.NetConnectOpts);
+      let data = "";
+      socket.on("data", (chunk) => { data += chunk; });
+      socket.on("end", () => resolve(data));
+      socket.on("error", reject);
+    });
+    server.close();
+    expect(received).toBe("hello");
   });
   it("stops reading an oversized response and still reports the status", async () => {
     let destroyed = 0;

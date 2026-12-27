@@ -102,14 +102,19 @@ export function LoopChat({ requestId, userId, unread, onRead }: { requestId: str
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const end = useRef<HTMLDivElement>(null);
+  // Held in refs so a parent that passes a fresh callback or count on every render cannot restart the polling effect (and loop forever).
+  const onReadRef = useRef(onRead);
+  const unreadRef = useRef(unread);
+  useEffect(() => { onReadRef.current = onRead; unreadRef.current = unread; });
 
   const refresh = useCallback(async () => {
     const { data, error: err } = await backend().from("loop_messages").select("id,sender_id,body,created_at").eq("request_id", requestId).order("id");
     if (err) { setError(errMessage(err)); setLoaded(true); return; }
     setMessages((current) => mergeMessages(current, (data ?? []) as ChatMessage[]));
     setLoaded(true);
-    void Promise.resolve(backend().rpc("mark_loop_chat_read", { p_request_id: requestId })).then(() => onRead?.());
-  }, [requestId, onRead]);
+    const hadUnread = unreadRef.current > 0;
+    void Promise.resolve(backend().rpc("mark_loop_chat_read", { p_request_id: requestId })).then(() => { if (hadUnread) onReadRef.current?.(); });
+  }, [requestId]);
 
   useEffect(() => {
     if (!open) return;

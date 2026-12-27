@@ -14,7 +14,7 @@ export function apiV1Response(request: Request, resource: ApiResource): Promise<
   const deps: ApiV1Deps = {
     allow, log: (message) => console.warn(message),
     authenticate: (hash) => rpc<string>("api_authenticate", { p_hash: hash }),
-    listLoops: (owner, status, limit, before) => rpc<unknown[]>("api_list_loops", { p_owner: owner, p_status: status, p_limit: limit, p_before: before }),
+    listLoops: (owner, status, limit, cursor) => rpc<unknown[]>("api_list_loops", { p_owner: owner, p_status: status, p_limit: limit, p_before_ts: cursor?.ts ?? null, p_before_id: cursor?.id ?? null }),
     getLoop: (owner, id) => rpc<unknown>("api_get_loop", { p_owner: owner, p_id: id }),
     ledger: (owner) => rpc<unknown[]>("api_ledger", { p_owner: owner }),
     me: (owner) => rpc<unknown>("api_me", { p_owner: owner }),

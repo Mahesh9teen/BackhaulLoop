@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { API_KEY_PATTERN, bearerApiKey, generateApiKey, keyPrefix, sha256Hex } from "@/lib/apiKeys";
-import { handleApiV1, parseListQuery, type ApiV1Deps } from "@/lib/apiV1";
+import { decodeCursor, encodeCursor, handleApiV1, parseListQuery, type ApiV1Deps } from "@/lib/apiV1";
 
 const KEY = `bhl_live_${"A1b2C3d4E5".repeat(4)}`;
 const ID = "5f1c2d3e-aaaa-4bbb-8ccc-000000000001";
@@ -8,7 +8,7 @@ const get = (path = "/api/v1/loops", key: string | null = KEY) => new Request(`h
 const deps = (over: Partial<ApiV1Deps> = {}): ApiV1Deps => ({
   allow: () => true, hash: async (k) => `hash(${k})`,
   authenticate: vi.fn(async () => ({ data: "owner-1", error: null })),
-  listLoops: vi.fn(async () => ({ data: [{ id: ID, created_at: "2026-12-26T10:00:00Z" }], error: null })),
+  listLoops: vi.fn(async () => ({ data: [{ id: ID, created_at: "2026-12-26T10:00:00.123456+00:00" }], error: null })),
   getLoop: vi.fn(async () => ({ data: { id: ID }, error: null })),
   ledger: vi.fn(async () => ({ data: [{ month: "2026-12-01" }], error: null })),
   me: vi.fn(async () => ({ data: { business_name: "Hearth" }, error: null })),
@@ -42,12 +42,32 @@ describe("API keys", () => {
   });
 });
 
+describe("cursor", () => {
+  const row = { created_at: "2026-12-26T10:00:00.123456+00:00", id: ID };
+  it("round-trips the full-precision timestamp and id, and is URL-safe", () => {
+    const token = encodeCursor(row)!;
+    expect(token).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(decodeCursor(token)).toEqual({ ts: "2026-12-26T10:00:00.123456+00:00", id: ID });
+    expect(encodeURIComponent(token)).toBe(token);
+  });
+  it("refuses a missing, malformed or tampered cursor instead of passing it to the database", () => {
+    expect(encodeCursor({ created_at: 5, id: ID })).toBeNull();
+    for (const bad of ["", "short", "!!!!!!!!!!!!!!!!!!!!!!", Buffer.from("2026-12-26|x").toString("base64url"), Buffer.from(`not a date|${ID}`).toString("base64url"),
+      Buffer.from(`2026-12-26T10:00:00Z|not-a-uuid`).toString("base64url"), Buffer.from(`2026-12-26T10:00:00Z|${ID}|extra`).toString("base64url"),
+      Buffer.from(`2026-12-26T10:00:00Z'; drop table x;--|${ID}`).toString("base64url")]) expect(decodeCursor(bad), bad).toBeNull();
+  });
+});
+
 describe("parseListQuery", () => {
   const q = (s: string) => parseListQuery(new URLSearchParams(s));
   it("defaults to 50 and validates every parameter", () => {
-    expect(q("")).toEqual({ ok: true, status: null, limit: 50, before: null });
-    expect(q("status=delivered&limit=100&before=2026-12-26T10:00:00Z")).toEqual({ ok: true, status: "delivered", limit: 100, before: "2026-12-26T10:00:00.000Z" });
-    for (const bad of ["status=bogus", "limit=0", "limit=101", "limit=1.5", "limit=abc", "before=yesterday"]) expect(q(bad).ok, bad).toBe(false);
+    expect(q("")).toEqual({ ok: true, status: null, limit: 50, cursor: null });
+    const cursor = encodeCursor({ created_at: "2026-12-26T10:00:00Z", id: ID })!;
+    expect(q(`status=delivered&limit=100&cursor=${cursor}`)).toEqual({ ok: true, status: "delivered", limit: 100, cursor: { ts: "2026-12-26T10:00:00Z", id: ID } });
+    for (const bad of ["status=bogus", "limit=0", "limit=101", "limit=1.5", "limit=abc", "cursor=yesterday", "before=2026-12-26"]) {
+      if (bad.startsWith("before")) expect(q(bad).ok, bad).toBe(true);
+      else expect(q(bad).ok, bad).toBe(false);
+    }
   });
 });
 
@@ -79,9 +99,14 @@ describe("handleApiV1", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect(d.listLoops).toHaveBeenCalledWith("owner-1", "delivered", 1, null);
-    expect(await body(res)).toEqual({ data: [{ id: ID, created_at: "2026-12-26T10:00:00Z" }], next_before: "2026-12-26T10:00:00Z" });
+    const page = await body(res);
+    expect(page.data).toEqual([{ id: ID, created_at: "2026-12-26T10:00:00.123456+00:00" }]);
+    expect(decodeCursor(page.next_cursor as string)).toEqual({ ts: "2026-12-26T10:00:00.123456+00:00", id: ID });
+    const next = await handleApiV1(get(`/api/v1/loops?limit=1&cursor=${page.next_cursor}`), { kind: "loops" }, d);
+    expect(next.status).toBe(200);
+    expect(d.listLoops).toHaveBeenLastCalledWith("owner-1", null, 1, { ts: "2026-12-26T10:00:00.123456+00:00", id: ID });
     const short = await handleApiV1(get("/api/v1/loops?limit=5"), { kind: "loops" }, d);
-    expect((await body(short)).next_before).toBeNull();
+    expect((await body(short)).next_cursor).toBeNull();
   });
   it("rejects bad query parameters with 400", async () => {
     const res = await handleApiV1(get("/api/v1/loops?limit=1000"), { kind: "loops" }, deps());

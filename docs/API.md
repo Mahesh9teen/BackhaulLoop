@@ -21,11 +21,11 @@ Keys can expire (30 days, 90 days, 1 year or never), be revoked at any time, and
 | Request | Returns |
 |---|---|
 | `GET /api/v1/me` | `{ data: { business_name, vehicle_type, created_at } }` |
-| `GET /api/v1/loops` | `{ data: [loop, ...], next_before }` your loops as sender or driver, newest first |
+| `GET /api/v1/loops` | `{ data: [loop, ...], next_cursor }` your loops as sender or driver, newest first |
 | `GET /api/v1/loops/{id}` | `{ data: loop }` or `404` |
 | `GET /api/v1/ledger` | `{ data: [{ month, saved_usd, earned_usd, empty_km_cut, co2_kg, loops }, ...] }` |
 
-`GET /api/v1/loops` accepts `status` (`pending`, `proposed`, `accepted_by_both`, `delivered`, `cancelled`), `limit` (1 to 100, default 50) and `before` (an ISO 8601 date-time). When a full page is returned, `next_before` is the cursor for the next page; otherwise it is `null`.
+`GET /api/v1/loops` accepts `status` (`pending`, `proposed`, `accepted_by_both`, `delivered`, `cancelled`), `limit` (1 to 100, default 50) and `cursor`. When a full page is returned, `next_cursor` is an opaque, URL-safe token for the next page (pass it back unchanged as `cursor`); otherwise it is `null`. Paging is stable: rows are never skipped or repeated, even when several share a timestamp.
 
 A loop:
 
@@ -51,7 +51,7 @@ Handling notes, coordinates, photos and the other business's identity are never 
 
 | Status | `code` | Meaning |
 |---|---|---|
-| 400 | `invalid_request` | a bad `status`, `limit`, `before` or loop id |
+| 400 | `invalid_request` | a bad `status`, `limit`, `cursor` or loop id |
 | 401 | `unauthorized` | missing, malformed, unknown, expired or revoked key |
 | 404 | `not_found` | no loop with that id belongs to you |
 | 429 | `rate_limited` | over 60 requests a minute |

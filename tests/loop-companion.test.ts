@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, createElement } from "react";
+import { act, createElement, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CounterpartyTrust, LoopChat, LoopCompanion, RateLoop } from "@/components/account/LoopCompanion";
@@ -113,7 +113,26 @@ describe("LoopChat", () => {
     expect(onRead).toHaveBeenCalled();
     expect(text()).not.toContain("2 new");
   });
-  it("sends a trimmed message, clears the box, and ignores a blank one", async () => {
+  it("does not restart its polling when the parent re-renders with a new callback on every render (the request loop regression)", async () => {
+    mocks.messageRows.mockResolvedValue({ data: rows, error: null });
+    function Parent() {
+      const [n, setN] = useState(0);
+      return createElement("div", null, createElement("span", null, `renders:${n}`),
+        createElement(LoopChat, { requestId: "r1", userId: "me", unread: 3, onRead: () => setN((x) => x + 1) }));
+    }
+    await render(createElement(Parent));
+    await click(button("Chat with the other business"));
+    for (let i = 0; i < 12; i++) await flush();
+    expect(mocks.messageRows.mock.calls.length).toBeLessThanOrEqual(2);
+    expect(mocks.rpc.mock.calls.filter((c) => c[0] === "mark_loop_chat_read").length).toBeLessThanOrEqual(2);
+  });
+  it("only tells the parent to reload when there was something unread", async () => {
+    const onRead = vi.fn();
+    await render(createElement(LoopChat, { requestId: "r1", userId: "me", unread: 0, onRead }));
+    await click(button("Chat with the other business"));
+    expect(mocks.rpc).toHaveBeenCalledWith("mark_loop_chat_read", { p_request_id: "r1" });
+    expect(onRead).not.toHaveBeenCalled();
+  });  it("sends a trimmed message, clears the box, and ignores a blank one", async () => {
     await render(createElement(LoopChat, { requestId: "r1", userId: "me", unread: 0 }));
     await click(button("Chat with the other business"));
     expect(text()).toContain("No messages yet");
