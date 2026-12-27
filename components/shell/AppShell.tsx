@@ -177,7 +177,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   const { setOpen: openPalette } = useCommandPalette();
   const [collapsedValue, setCollapsed] = useStoredState("bhl-sidebar", "expanded");
-  const [theme, setTheme] = useStoredState("bhl-theme", "dark");
+  const [theme, setTheme] = useStoredState("bhl-theme", "light");
   const collapsed = collapsedValue === "collapsed";
   const isMobile = useMediaQuery(pathname === "/dashboard" ? "(max-width: 760px)" : "(max-width: 960px)");
   const [drawer, setDrawer] = useState(false);

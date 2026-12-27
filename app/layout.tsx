@@ -20,14 +20,14 @@ export const metadata: Metadata = {
   icons: { apple: "/icons/icon-192.png" },
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#17191d" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#f8fafc" };
 
-// Runs before paint so the saved theme never flashes. Dark is the default.
-const THEME_SCRIPT = `try{var t=localStorage.getItem('bhl-theme');document.documentElement.dataset.theme=t==='light'?'light':'dark'}catch(e){document.documentElement.dataset.theme='dark'}`;
+// Runs before paint so the saved theme never flashes. Light is the default; people can switch to dark.
+const THEME_SCRIPT = `try{var t=localStorage.getItem('bhl-theme');document.documentElement.dataset.theme=t==='dark'?'dark':'light'}catch(e){document.documentElement.dataset.theme='light'}`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" data-theme="dark" className={`${GeistSans.variable} ${GeistMono.variable}`} suppressHydrationWarning>
+    <html lang="en" data-theme="light" className={`${GeistSans.variable} ${GeistMono.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
