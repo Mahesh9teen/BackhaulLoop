@@ -52,3 +52,4 @@ next-env.d.ts
 
 # large demo recordings stay local
 proof/*.webm
+proof/*.mp4

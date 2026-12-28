@@ -9,7 +9,7 @@ Do them in this order: 1, 2, 3.
 ## Status (27 Dec 2026)
 
 - `proof\01-cli-version.png` to `proof\05-amplify-console-plan.png`: **done**, all five are real screenshots from your machine and console (account id masked where it appeared). Screenshot 05 shows the two environments and the "Upgrade to Pro" prompt; the console does not print the word "Basic".
-- `proof\demo-walkthrough-1080p.webm`: **done**, 1920x1080 full HD, about 2:23, silent screen recording of the public pages on production with on-screen chapter titles. It is git-ignored. It does not show signed-in features (chat, rating, receipt, schedules, analytics, API); record those yourself with your voice-over using the script in section 3.
+- `proof\demo-walkthrough-narrated-1080p.mp4`: **done**, 1920x1080 full HD, 2:48, screen recording of the public pages on production with on-screen chapter titles and a computer-generated voice-over (Windows text-to-speech, "Microsoft Zira"). It is git-ignored. It does not show signed-in features (chat, rating, receipt, schedules, analytics, API); record those yourself with your own voice if you want them in the video.
 
 ## 1. Capture the 5 Agent Toolkit screenshots
 
