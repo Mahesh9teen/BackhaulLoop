@@ -23,7 +23,7 @@ Restart your coding agent, then ask it to do real Amplify work in this repo, for
 | `02-add-skill.png` | the `aws agent-toolkit add-skill --skill-name aws-amplify` command and its success output |
 | `03-agent-uses-skill.png` | your coding agent running `aws amplifygen3 …` commands because of the skill (migration create/apply, local run, deploy) |
 | `04-deploy-output.png` | the `Visit:` line for your preview/production URL |
-| `05-amplify-console-plan.png` | the Amplify console showing the **Basic** plan |
+| `05-amplify-console-plan.png` | the Amplify console Settings page for the app: 2 environments (`production`, `preview`) and the "Upgrade to Pro" prompt for more, i.e. the app is on the free plan and not on Pro. The console does not print the word "Basic" on these pages. |
 
 Redact account IDs and tokens before committing.
 

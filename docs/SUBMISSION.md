@@ -6,7 +6,7 @@ Source of truth: the official [Amplify Your Ideas page](https://builder.aws.com/
 
 | # | Requirement | Status | What's left for you |
 |---|---|---|---|
-| 1 | **Agent Toolkit proof**: the Amplify skill installed *and used to build the app* | ⚠️ 4 of 5 screenshots | Skill `aws-amplify` v3 is installed and was used for real `aws amplifygen3` deploys; transcript in [`proof/agent-toolkit-session-log.md`](../proof/agent-toolkit-session-log.md). `proof/01` to `04` PNGs are committed. Still needed: `proof/05-amplify-console-plan.png` (console, Basic plan). |
+| 1 | **Agent Toolkit proof**: the Amplify skill installed *and used to build the app* | ✅ done | Skill `aws-amplify` v3 is installed and was used for real `aws amplifygen3` deploys; transcript in [`proof/agent-toolkit-session-log.md`](../proof/agent-toolkit-session-log.md). `proof/01` to `05` PNGs are committed. Screenshot 05 shows the two environments and the "Upgrade to Pro" prompt; the console does not print the word "Basic" there. |
 | 2 | **Deployed on AWS Amplify, free tier** | ✅ done | Preview and production both deployed (production deployment `b0kbawrncn`). The nightly Lambda stack `backhaulloop-functions-production` is live. Screenshot the console's Basic plan for the proof. |
 | 3 | **Live public URL** | ✅ done | https://backhaulloop.amplify.app (HTTP 200, `/api/health` up). Still set the `LIVE_URL` repo variable (GitHub → Settings → Variables) so the keep-alive workflow runs. |
 | 4 | **GitHub repo + README** | ✅ done | Public repo [Mahesh9teen/BackhaulLoop](https://github.com/Mahesh9teen/BackhaulLoop); first commit 2026-12-10 (after the Dec 7 launch). Keep `main` pushed. |
@@ -50,7 +50,7 @@ These are claims in the project brief that turned out to be wrong or incomplete 
 ## Before you submit
 
 - [x] New public GitHub repo, first commit after Dec 7, 2026
-- [ ] `proof/` contains all 5 Agent Toolkit screenshots (01 to 04 done; 05 Amplify console Basic plan still needed)
+- [x] `proof/` contains all 5 Agent Toolkit screenshots
 - [x] Production URL loads in an incognito window with no login
 - [x] Nightly Lambda deployed (`sam deploy`) and a manual `aws lambda invoke` returned a result
 - [x] Sign-in works on the production URL (verified in a real browser on 2026-12-23 with throwaway accounts that were then deleted)
