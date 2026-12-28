@@ -1,6 +1,6 @@
 # Agent Toolkit proof: session log (2026-12-22)
 
-Real terminal output from this machine and AWS account. The account ID is redacted as `<ACCOUNT_ID>`. Screenshots listed in [README.md](README.md) should be captured from the same commands.
+Real terminal output from this machine and AWS account. The account ID is redacted as `<ACCOUNT_ID>`. The screenshots listed in [README.md](README.md) are committed alongside this log.
 
 ## 1. CLI and Agent Toolkit (`01-cli-version`)
 
@@ -104,9 +104,9 @@ OK Connected to production
 
 Translate stays on its fallback. The status page reports the exact error class, `SubscriptionRequiredException`, and a direct `aws translate translate-text` from the account's own credentials returns the same error, so it is an account-level service enablement issue, not app permissions. A least-privilege custom role was built, checked with `aws iam simulate-principal-policy` (including that it cannot connect to the other environment's backend), tried on preview and then reverted, because it cannot help until the account is enabled. The policy is kept as [`docs/runtime-role-policy.template.json`](../docs/runtime-role-policy.template.json).
 
-## Still needs a human (`05-amplify-console-plan.png`)
+## Console screenshot (`05-amplify-console-plan.png`)
 
-Screenshot the Amplify console showing the **Basic** plan, and screenshot the terminals for steps 1–4 above.
+Captured from the Amplify console Settings page: two environments and the "Upgrade to Pro" prompt for more. The console does not print the word "Basic" on these pages. Screenshots 01 to 04 are captures of the terminal for the matching commands above.
 
 ## 5. Production deploy and nightly Lambda (2026-12-22)
 
