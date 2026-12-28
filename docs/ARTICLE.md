@@ -50,4 +50,4 @@ Use the **`aws-amplify` skill in the AWS Agent Toolkit** (`aws agent-toolkit add
 
 That is roughly **$0 per month** for a demo, with S3 and Translate falling back to pennies after their free tiers. If it outgrows Basic, Amplify Pro is $20 per month.
 
-**Links:** live app https://backhaulloop.amplify.app · code https://github.com/Mahesh9teen/BackhaulLoop · demo `<video URL>` (add after you upload the video)
+**Links:** live app https://backhaulloop.amplify.app · code https://github.com/Mahesh9teen/BackhaulLoop · demo video https://www.youtube.com/watch?v=acUjc1kggWs
