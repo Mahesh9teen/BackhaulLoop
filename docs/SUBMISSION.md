@@ -6,11 +6,11 @@ Source of truth: the official [Amplify Your Ideas page](https://builder.aws.com/
 
 | # | Requirement | Status | What's left for you |
 |---|---|---|---|
-| 1 | **Agent Toolkit proof**: the Amplify skill installed *and used to build the app* | ⚠️ screenshots left | Skill `aws-amplify` v3 is installed and was used for real `aws amplifygen3` deploys; the redacted transcript is in [`proof/agent-toolkit-session-log.md`](../proof/agent-toolkit-session-log.md). Still capture the 5 PNG screenshots listed in [`proof/README.md`](../proof/README.md). |
+| 1 | **Agent Toolkit proof**: the Amplify skill installed *and used to build the app* | ⚠️ 4 of 5 screenshots | Skill `aws-amplify` v3 is installed and was used for real `aws amplifygen3` deploys; transcript in [`proof/agent-toolkit-session-log.md`](../proof/agent-toolkit-session-log.md). `proof/01` to `04` PNGs are committed. Still needed: `proof/05-amplify-console-plan.png` (console, Basic plan). |
 | 2 | **Deployed on AWS Amplify, free tier** | ✅ done | Preview and production both deployed (production deployment `b0kbawrncn`). The nightly Lambda stack `backhaulloop-functions-production` is live. Screenshot the console's Basic plan for the proof. |
 | 3 | **Live public URL** | ✅ done | https://backhaulloop.amplify.app (HTTP 200, `/api/health` up). Still set the `LIVE_URL` repo variable (GitHub → Settings → Variables) so the keep-alive workflow runs. |
 | 4 | **GitHub repo + README** | ✅ done | Public repo [Mahesh9teen/BackhaulLoop](https://github.com/Mahesh9teen/BackhaulLoop); first commit 2026-12-10 (after the Dec 7 launch). Keep `main` pushed. |
-| 5 | **Demo video < 3 min** | ⚠️ you must record | Script: [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md). |
+| 5 | **Demo video < 3 min** | ⚠️ recorded, not published | Silent 1080p recording of the public pages at `proof/demo-walkthrough-1080p.webm` (git-ignored). Upload it, add your voice-over or captions, and record the signed-in features yourself. Script: [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md), plus [`FINISH_NOTES.md`](FINISH_NOTES.md). |
 | 6 | **Article 500+ words** (6 sections) | ⚠️ publish it | [`ARTICLE.md`](ARTICLE.md) is final (about 1,150 words, all six sections, real URLs). Add the video link, then publish on Builder Center with the tag. |
 | 7 | **One category tag** | ✅ decided | `#commercial-potential` |
 | 8 | **Original, unpublished work** | ✅ | The app was built fresh after launch (Dec 7). Create a new repo; don't reuse older repos. |
@@ -37,7 +37,7 @@ These are claims in the project brief that turned out to be wrong or incomplete 
 | Criterion (25% each) | Evidence in the repo |
 |---|---|
 | Technical innovation | PostGIS directional corridors + pgvector cargo safety + RLS blind privacy in **one** Postgres; Translate + S3 around it |
-| Craft & execution | Zero-login simulator, graceful fallbacks (API, Translate, S3, no backend), typed code, 529 unit and component tests, 9 SQL behaviour suites, a real-backend smoke test, CI, clean README |
+| Craft & execution | Zero-login simulator, graceful fallbacks (API, Translate, S3, no backend), typed code, 665 unit and component tests, 9 SQL behaviour suites, a real-backend smoke test, CI, clean README |
 | Usefulness & impact | Named target users (micro-bakeries, florists, roasters) and modelled $ / km / CO₂ per seeded loop; customer demand and real impact remain unvalidated ([protocol](VALIDATION.md)) |
 | Creativity & storytelling | Problem-first video script and an article with real "aha" moments |
 
@@ -50,12 +50,12 @@ These are claims in the project brief that turned out to be wrong or incomplete 
 ## Before you submit
 
 - [x] New public GitHub repo, first commit after Dec 7, 2026
-- [ ] `proof/` contains the Agent Toolkit screenshots (skill installed **and** used)
+- [ ] `proof/` contains all 5 Agent Toolkit screenshots (01 to 04 done; 05 Amplify console Basic plan still needed)
 - [x] Production URL loads in an incognito window with no login
 - [x] Nightly Lambda deployed (`sam deploy`) and a manual `aws lambda invoke` returned a result
 - [x] Sign-in works on the production URL (verified in a real browser on 2026-12-23 with throwaway accounts that were then deleted)
 - [ ] Posted a return leg + request, matched, accepted both sides, uploaded photos (S3 + CORS working). This passes on preview via `scripts/smoke-preview.mjs`; do it once by hand on production before recording the video
-- [ ] `LIVE_URL` repo variable set; keep-alive workflow ran once
+- [ ] `LIVE_URL` repo variable set; keep-alive workflow ran once (the scheduled run on 2026-12-25 failed because it is not set yet)
 - [ ] Video < 3:00 and public; article ≥ 500 words published with tag `#commercial-potential`
 - [ ] Don't delete or pause the app until winners are announced (week of Feb 22, 2027)
 
