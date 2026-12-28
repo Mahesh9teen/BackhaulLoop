@@ -108,7 +108,7 @@ describe("DevelopersPage keys", () => {
     await type(container.querySelector<HTMLInputElement>("#key-name")!, "x");
     mocks.rpc.mockResolvedValue({ data: null, error: { message: "too_many_keys" } });
     await submit('form[aria-label="Create an API key"]');
-    expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/5 active keys/);
+    await vi.waitFor(() => expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/5 active keys/));
     expect(container.querySelector('[data-testid="reveal"]')).toBeNull();
     mocks.rpc.mockResolvedValue({ data: true, error: null });
     await click(button("Revoke Accounting"));
