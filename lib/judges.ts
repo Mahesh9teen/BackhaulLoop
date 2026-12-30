@@ -4,7 +4,7 @@ export const LIVE_URL = "https://backhaulloop.amplify.app";
 export const PREVIEW_URL = "https://preview-7u7s--backhaulloop.amplify.app";
 /** Set these when the video and article are published; until then those rows are simply not shown as links. */
 export const VIDEO_URL: string | null = "https://www.youtube.com/watch?v=acUjc1kggWs";
-export const ARTICLE_URL: string | null = null;
+export const ARTICLE_URL: string | null = "https://builder.aws.com/content/3OCOq9pSh0fqj2TkwzRfgdKGJ3p/backhaulloop-filling-every-empty-return-trip-on-aws-amplify";
 
 export interface QuickStep { seconds: number; label: string; href: string; look: string }
 
