@@ -11,7 +11,7 @@ Source of truth: the official [Amplify Your Ideas page](https://builder.aws.com/
 | 3 | **Live public URL** | ✅ done | https://backhaulloop.amplify.app (HTTP 200, `/api/health` up). Still set the `LIVE_URL` repo variable (GitHub → Settings → Variables) so the keep-alive workflow runs. |
 | 4 | **GitHub repo + README** | ✅ done | Public repo [Mahesh9teen/BackhaulLoop](https://github.com/Mahesh9teen/BackhaulLoop); first commit 2026-12-10 (after the Dec 7 launch). Keep `main` pushed. |
 | 5 | **Demo video < 3 min** | ✅ published | https://www.youtube.com/watch?v=acUjc1kggWs (2:48, public). `VIDEO_URL` is set in `lib/judges.ts`; redeploy production to show it on the judges page. Narrated by a synthetic voice; shows the public pages only, not the signed-in features. Local copy: `proof/demo-walkthrough-narrated-1080p.mp4` (git-ignored). |
-| 6 | **Article 500+ words** (6 sections) | ⚠️ publish it | [`ARTICLE.md`](ARTICLE.md) is final (about 1,150 words, all six sections, real URLs). Add the video link, then publish on Builder Center with the tag. |
+| 6 | **Article 500+ words** (6 sections) | ⚠️ publish it | [`ARTICLE.md`](ARTICLE.md) is final (about 1,700 words, all six sections, real URLs, video link included). Paste it into Builder Center with the tag `#commercial-potential`, then set `ARTICLE_URL`. |
 | 7 | **One category tag** | ✅ decided | `#commercial-potential` |
 | 8 | **Original, unpublished work** | ✅ | The app was built fresh after launch (Dec 7). Create a new repo; don't reuse older repos. |
 

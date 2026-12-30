@@ -38,7 +38,7 @@ export const REQUIREMENTS: readonly Requirement[] = [
   { n: 3, name: "Live public URL", evidence: "Loads with no login; the simulator needs no account.", href: LIVE_URL, status: "done" },
   { n: 4, name: "GitHub repo and README", evidence: "Public repository with a README covering run, test, deploy, cost and security.", href: REPO_URL, status: "done" },
   { n: 5, name: "Demo video under 3 minutes", evidence: VIDEO_URL ? "Public demo video." : "To be linked here when published.", href: VIDEO_URL, status: VIDEO_URL ? "done" : "pending" },
-  { n: 6, name: "Article of 500+ words", evidence: ARTICLE_URL ? "Published on Builder Center." : "Written (about 1,150 words, all six sections); to be linked here when published.", href: ARTICLE_URL, status: ARTICLE_URL ? "done" : "pending" },
+  { n: 6, name: "Article of 500+ words", evidence: ARTICLE_URL ? "Published on Builder Center." : "Written (about 1,700 words, all six sections); to be linked here when published.", href: ARTICLE_URL, status: ARTICLE_URL ? "done" : "pending" },
   { n: 7, name: "Category tag", evidence: "#commercial-potential", href: null, status: "done" },
   { n: 8, name: "Original, unpublished work", evidence: "Built after the December 7 launch; the first commit is dated December 10.", href: `${REPO_URL}/commits/main`, status: "done" },
 ];
