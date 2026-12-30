@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CaseStudyPage } from "@/components/dashboard/CaseStudyPage";
 import { JudgesPage } from "@/components/dashboard/JudgesPage";
+import { ARTICLE_URL, VIDEO_URL } from "@/lib/judges";
 import { ReliabilityPage } from "@/components/dashboard/ReliabilityPage";
 import { UnderTheHoodPage } from "@/components/dashboard/UnderTheHoodPage";
 
@@ -103,7 +104,7 @@ describe("Under the hood page", () => {
 });
 
 describe("For judges page", () => {
-  it("shows the tour, the criteria and a requirements table where unpublished items are Pending", async () => {
+  it("shows the tour, the criteria and a requirements table where items without a published link are Pending", async () => {
     await render(createElement(JudgesPage));
     const text = container.textContent ?? "";
     expect(text).toContain("Two-minute tour");
@@ -111,7 +112,8 @@ describe("For judges page", () => {
     expect(text).toContain("Technical innovation and originality");
     const requirements = [...container.querySelectorAll("tbody tr")];
     expect(requirements).toHaveLength(8);
-    expect(requirements.find((r) => r.textContent?.includes("Demo video"))!.textContent).toContain("Pending");
+    expect(requirements.find((r) => r.textContent?.includes("Demo video"))!.textContent).toContain(VIDEO_URL ? "Done" : "Pending");
+    expect(requirements.find((r) => r.textContent?.includes("Article of"))!.textContent).toContain(ARTICLE_URL ? "Done" : "Pending");
     expect(requirements.find((r) => r.textContent?.includes("Live public URL"))!.textContent).toContain("Done");
     for (const a of container.querySelectorAll<HTMLAnchorElement>('a[target="_blank"]')) expect(a.rel).toContain("noopener");
   });
