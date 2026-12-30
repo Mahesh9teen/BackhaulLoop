@@ -14,7 +14,7 @@ Beyond the core loop, I added the pieces a real small business would ask for nex
 
 The hypothesis is that some urban farms, micro-bakeries, florists, coffee roasters and creameries have spare capacity on return trips, while nearby businesses need deliveries. For example, a baker might drive home after delivering to cafés while a nearby florist needs a delivery in the same direction. This is an illustrative customer scenario, not an interview finding. We have not yet measured empty-trip frequency, courier costs, willingness to pay or net savings in a customer pilot.
 
-The simulator demonstrates the proposed mechanism, not commercial demand or measured environmental impact. Its prices and emissions use fixed assumptions; the 30% commission in its pricing model is not a market statistic. The [validation protocol](VALIDATION.md) defines interviews, real-route measurements and a small pilot to test the hypothesis.
+The simulator demonstrates the proposed mechanism, not commercial demand or measured environmental impact. Its prices and emissions use fixed assumptions; the 30% commission in its pricing model is not a market statistic. The [validation protocol](https://github.com/Mahesh9teen/BackhaulLoop/blob/main/docs/VALIDATION.md) defines interviews, real-route measurements and a small pilot to test the hypothesis.
 
 Two things make naive matching dangerous, and they shaped the design. **Cargo safety**: bread must not ride beside compost, and florals can't go in an unrefrigerated van. **Competitor privacy**: the baker and the café next door may be rivals, so nobody should see anyone's exact addresses until both sides agree.
 
